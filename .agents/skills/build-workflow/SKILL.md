@@ -50,8 +50,12 @@ Implementation approach.
 
 ## 5. Copilot Review
 
-- Request or wait for Copilot PR review and address all findings.
-- **Revert on Regression:** If a regression is found during any review or smoke test, revert the commit and fix cleanly rather than stacking fix-on-fix commits.
+- Request or wait for Copilot PR review and address all findings:
+  1. Assess every review comment/finding before acting: determine if it causes a real issue, regression, security bug, or spec violation.
+  2. Ask the user's preference if a finding would alter game behavior or the locked plan.
+  3. Explore the codebase to find the simplest path if a fix is needed.
+  4. Implement the simplest path to fix (or revert and fix cleanly on regression — never stack fix-on-fix commits).
+  5. Always reply to every review comment (explaining the fix or why no change was made) and resolve all inline review threads.
 
 ## 6. Post-Copilot Browser Smoke Test
 
@@ -67,4 +71,5 @@ After the PR is merged into `main`:
 1. Update the plan's status line (e.g., `Status: Built PR #<number> merged to main`).
 2. Archive the completed plan into `plan/archive/` (e.g., `plan/archive/plan_v004.md`).
 3. Remove the local Git worktree (`git worktree remove .worktrees/<slug>`).
-4. Delete the feature branch from both local (`git branch -d <branch>`) and remote (`git push origin --delete <branch>`), and pull `main`.
+4. Delete the feature branch from both local (`git branch -d <branch>`) and remote (`git push origin --delete <branch>`).
+5. Sync local `main` (`git checkout main && git pull --ff-only origin main` and `git fetch --prune`).
