@@ -1,8 +1,8 @@
 import { COLORS, TIMINGS } from './config.js';
 import { PILL, TILE } from './maze.js';
 
-function renderGrid(ctx, size, cell, cols, rows) {
-  ctx.strokeStyle = COLORS.GRID_LINE;
+function renderGrid(ctx, size, cell, cols, rows, theme) {
+  ctx.strokeStyle = theme.gridLine;
   ctx.lineWidth = 1;
   ctx.beginPath();
   for (let i = 1; i < cols; i += 1) {
@@ -97,7 +97,7 @@ function isSpecialExpiring(remainingMs, elapsedSec) {
   );
 }
 
-function renderPills(ctx, maze, cell, elapsedSec, specialPills) {
+function renderPills(ctx, maze, cell, elapsedSec, specialPills, theme) {
   const pulse = 0.82 + 0.18 * Math.sin(elapsedSec * 5);
 
   for (let y = 0; y < maze.rows; y += 1) {
@@ -109,7 +109,7 @@ function renderPills(ctx, maze, cell, elapsedSec, specialPills) {
       const cy = (y + 0.5) * cell;
 
       if (pill === PILL.STANDARD) {
-        ctx.fillStyle = COLORS.PILL_STANDARD;
+        ctx.fillStyle = theme.pillStandard;
         ctx.beginPath();
         ctx.arc(cx, cy, Math.max(2, cell * 0.11), 0, Math.PI * 2);
         ctx.fill();
@@ -168,10 +168,37 @@ function renderPills(ctx, maze, cell, elapsedSec, specialPills) {
   }
 }
 
-function renderHero(ctx, hero, cell, elapsedSec) {
+function renderHero(ctx, hero, cell, elapsedSec, heroResumeAnimMs = 0, highlighted = false) {
   const heroX = (hero.x + 0.5) * cell;
   const heroY = (hero.y + 0.5) * cell;
-  const radius = Math.max(4, cell * 0.32 * (0.9 + 0.1 * Math.sin(elapsedSec * 6)));
+  const baseRadius = Math.max(4, cell * 0.32 * (0.9 + 0.1 * Math.sin(elapsedSec * 6)));
+  let radius = baseRadius;
+
+  if (highlighted) {
+    const pulse = 0.5 + 0.5 * Math.sin(elapsedSec * 6);
+    ctx.save();
+    ctx.fillStyle = `rgba(0, 240, 255, ${(0.18 + 0.12 * pulse).toFixed(2)})`;
+    ctx.beginPath();
+    ctx.arc(heroX, heroY, baseRadius * 2.1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = COLORS.HERO;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(heroX, heroY, baseRadius * (1.55 + 0.2 * pulse), 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  } else if (heroResumeAnimMs > 0) {
+    const t = 1 - Math.max(0, Math.min(1, heroResumeAnimMs / TIMINGS.HERO_RESUME_ANIM_MS));
+    radius = baseRadius * (1.65 - 0.65 * t);
+    ctx.save();
+    ctx.strokeStyle = COLORS.HERO;
+    ctx.globalAlpha = (1 - t) * 0.85;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(heroX, heroY, baseRadius * (1.8 + 0.6 * t), 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
 
   if (hero.dir) {
     // Directional trail behind Pulse
@@ -203,7 +230,7 @@ function renderHero(ctx, hero, cell, elapsedSec) {
   ctx.fill();
 }
 
-function renderGhosts(ctx, ghosts, cell, overdriveMs, elapsedSec) {
+function renderGhosts(ctx, ghosts, cell, overdriveMs, elapsedSec, theme) {
   const isWarning = overdriveMs > 0 && overdriveMs <= TIMINGS.POWER_PILL_WARNING_MS;
   const flickerAlt = isWarning && Math.floor(elapsedSec * 12) % 2 === 1;
 
@@ -213,7 +240,7 @@ function renderGhosts(ctx, ghosts, cell, overdriveMs, elapsedSec) {
     const radius = Math.max(4, cell * 0.34);
 
     if (ghost.mode === 'returning') {
-      ctx.strokeStyle = 'rgba(226, 232, 240, 0.35)';
+      ctx.strokeStyle = theme.isLight ? 'rgba(15, 23, 42, 0.35)' : 'rgba(226, 232, 240, 0.35)';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.arc(gx, gy, radius * 0.9, 0, Math.PI * 2);
@@ -224,7 +251,7 @@ function renderGhosts(ctx, ghosts, cell, overdriveMs, elapsedSec) {
       const eyeSpread = radius * 0.32;
       const eyeRadius = Math.max(1.8, radius * 0.18);
 
-      ctx.fillStyle = COLORS.TEXT;
+      ctx.fillStyle = theme.text;
       ctx.beginPath();
       ctx.arc(gx - eyeSpread + eyeOffsetX, gy - radius * 0.1 + eyeOffsetY, eyeRadius, 0, Math.PI * 2);
       ctx.arc(gx + eyeSpread + eyeOffsetX, gy - radius * 0.1 + eyeOffsetY, eyeRadius, 0, Math.PI * 2);
@@ -239,7 +266,7 @@ function renderGhosts(ctx, ghosts, cell, overdriveMs, elapsedSec) {
 
     if (ghost.vulnerable) {
       const jitterX = isWarning ? Math.sin(elapsedSec * 45 + ghost.y) * cell * 0.04 : 0;
-      ctx.strokeStyle = flickerAlt ? COLORS.TEXT : COLORS.GHOST_VULNERABLE;
+      ctx.strokeStyle = flickerAlt ? theme.text : COLORS.GHOST_VULNERABLE;
       ctx.fillStyle = flickerAlt ? 'rgba(226, 232, 240, 0.25)' : 'rgba(56, 189, 248, 0.22)';
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -258,7 +285,7 @@ function renderGhosts(ctx, ghosts, cell, overdriveMs, elapsedSec) {
     const eyeSpread = radius * 0.32;
     const eyeRadius = Math.max(1.5, radius * 0.16);
 
-    ctx.fillStyle = COLORS.BG;
+    ctx.fillStyle = theme.bg;
     ctx.beginPath();
     ctx.arc(gx - eyeSpread + eyeOffsetX, gy - radius * 0.1 + eyeOffsetY, eyeRadius, 0, Math.PI * 2);
     ctx.arc(gx + eyeSpread + eyeOffsetX, gy - radius * 0.1 + eyeOffsetY, eyeRadius, 0, Math.PI * 2);
@@ -267,8 +294,8 @@ function renderGhosts(ctx, ghosts, cell, overdriveMs, elapsedSec) {
   }
 }
 
-function renderOverlay(ctx, size, title, color, subtitle) {
-  ctx.fillStyle = 'rgba(7, 9, 19, 0.78)';
+function renderOverlay(ctx, size, title, color, subtitle, theme) {
+  ctx.fillStyle = theme.overlayBg;
   ctx.fillRect(0, 0, size, size);
 
   ctx.textAlign = 'center';
@@ -278,7 +305,7 @@ function renderOverlay(ctx, size, title, color, subtitle) {
   ctx.fillText(title, size / 2, subtitle ? size / 2 - size * 0.04 : size / 2);
 
   if (subtitle) {
-    ctx.fillStyle = COLORS.TEXT;
+    ctx.fillStyle = theme.text;
     ctx.font = `600 ${Math.max(11, Math.round(size * 0.024))}px ui-monospace, monospace`;
     ctx.fillText(subtitle, size / 2, size / 2 + size * 0.045);
   }
@@ -289,16 +316,20 @@ export function createRenderer(ctx) {
     if (!ctx) return;
     const size = state.boardPx;
     const cell = size / state.maze.cols;
+    const theme = state.theme;
 
-    ctx.fillStyle = COLORS.BG;
+    ctx.fillStyle = theme.bg;
     ctx.fillRect(0, 0, size, size);
 
-    renderGrid(ctx, size, cell, state.maze.cols, state.maze.rows);
+    renderGrid(ctx, size, cell, state.maze.cols, state.maze.rows, theme);
     renderMaze(ctx, state.maze, cell);
     renderWarpPortals(ctx, state.maze, cell, state.elapsedSec);
-    renderPills(ctx, state.maze, cell, state.elapsedSec, state.specialPills);
-    renderHero(ctx, state.hero, cell, state.elapsedSec);
-    renderGhosts(ctx, state.ghosts, cell, state.overdriveMs, state.elapsedSec);
+    renderPills(ctx, state.maze, cell, state.elapsedSec, state.specialPills, theme);
+
+    if (!state.paused) {
+      renderHero(ctx, state.hero, cell, state.elapsedSec, state.heroResumeAnimMs, false);
+      renderGhosts(ctx, state.ghosts, cell, state.overdriveMs, state.elapsedSec, theme);
+    }
 
     if (state.gameOver) {
       renderOverlay(
@@ -306,18 +337,28 @@ export function createRenderer(ctx) {
         size,
         'GAME OVER',
         COLORS.GHOST_CIPHER,
-        'PRESS ENTER / SPACE OR TAP TO RESTART'
+        'PRESS ENTER / SPACE OR TAP TO RESTART',
+        theme
       );
     } else if (state.levelClearMs > 0) {
-      renderOverlay(
-        ctx,
-        size,
-        'LEVEL CLEAR',
-        COLORS.PILL_BONUS,
-        `LEVEL ${state.level + 1} INCOMING...`
-      );
+      const subtitle = state.levelClearBonusLife
+        ? `+1 BONUS LIFE — LEVEL ${state.level + 1} INCOMING...`
+        : `LEVEL ${state.level + 1} INCOMING...`;
+      renderOverlay(ctx, size, 'LEVEL CLEAR', COLORS.PILL_BONUS, subtitle, theme);
     } else if (state.paused) {
-      renderOverlay(ctx, size, 'PAUSED', COLORS.HERO, 'PRESS P OR SPACE TO RESUME');
+      if (state.awaitingLevelStart) {
+        renderOverlay(
+          ctx,
+          size,
+          `LEVEL ${state.level} READY`,
+          theme.accent,
+          'PRESS SPACE, TAP, OR MOVE TO START',
+          theme
+        );
+      } else {
+        renderOverlay(ctx, size, 'PAUSED', theme.accent, 'PRESS P OR SPACE TO RESUME', theme);
+      }
+      renderHero(ctx, state.hero, cell, state.elapsedSec, 0, true);
     }
   }
 

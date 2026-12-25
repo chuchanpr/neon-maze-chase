@@ -29,6 +29,7 @@ Execute every phase and feature strictly in this order using an isolated **Git w
 - Serve the worktree over a local HTTP server (`python -m http.server 8080` from the worktree root).
 - Open `http://127.0.0.1:8080/` in a live browser (never `file://`).
 - Verify the app/Canvas renders cleanly with zero console or runtime errors.
+- Capture screenshots of at least the default Light Mode and Dark Mode states and attach/reference them in the PR before merge.
 
 ## 4. Commit + PR
 
@@ -64,6 +65,7 @@ Implementation approach.
 ## 6. Post-Copilot Browser Smoke Test
 
 - Re-run the live browser smoke test after Copilot review is clean and all feedback is resolved.
+- Re-capture default Light Mode and Dark Mode screenshots if any visual or UI changes were made during review.
 
 ## 7. Merge
 
