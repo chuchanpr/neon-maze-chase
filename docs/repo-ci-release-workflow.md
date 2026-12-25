@@ -17,6 +17,10 @@ The `secret-scan` job runs `gitleaks/gitleaks-action@v2` with full git history (
 1. A PR bumping `VERSION` (plaintext `X.Y.Z`) must also add a matching `## [X.Y.Z]` section in `CHANGELOG.md`; the `release-check` job enforces this on PRs.
 2. When merged to `main`, `.github/workflows/release.yml` reads `VERSION`, skips if tag `vX.Y.Z` already exists, extracts the matching section from `CHANGELOG.md`, pushes an annotated tag, and publishes a GitHub Release via `gh release create`.
 
+## Dependabot
+
+`.github/dependabot.yml` configures weekly grouped updates for `github-actions` workflows with a `ci(deps)` commit prefix. Dependabot PRs (`dependabot[bot]`) are exempt from the `pr-description` check in `.github/workflows/ci.yml`.
+
 ## Branch Protection
 
 `main` is protected with 1 required approving review (`dismiss_stale_reviews: true`), required status checks (`lint`, `secret-scan`), owner-only admin bypass (`enforce_admins: false`), and forking enabled for external PRs.
