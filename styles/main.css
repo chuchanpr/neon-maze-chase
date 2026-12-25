@@ -65,7 +65,7 @@ body {
 }
 
 .hud-btn:hover {
-  background: rgba(0, 240, 255, 0.14);
+  background: rgb(0 240 255 / 14%);
 }
 
 .hud-item {
@@ -127,7 +127,7 @@ body {
   align-items: center;
   justify-content: center;
   padding: 16px;
-  background: rgba(7, 9, 19, 0.82);
+  background: rgb(7 9 19 / 82%);
   z-index: 10;
 }
 
