@@ -1,16 +1,16 @@
-import { COLORS, GRID, TIMINGS } from './config.js';
+import { COLORS, TIMINGS } from './config.js';
 import { PILL, TILE } from './maze.js';
 
-function renderGrid(ctx, size, cell) {
+function renderGrid(ctx, size, cell, cols, rows) {
   ctx.strokeStyle = COLORS.GRID_LINE;
   ctx.lineWidth = 1;
   ctx.beginPath();
-  for (let i = 1; i < GRID.COLS; i += 1) {
+  for (let i = 1; i < cols; i += 1) {
     const x = Math.round(i * cell) + 0.5;
     ctx.moveTo(x, 0);
     ctx.lineTo(x, size);
   }
-  for (let j = 1; j < GRID.ROWS; j += 1) {
+  for (let j = 1; j < rows; j += 1) {
     const y = Math.round(j * cell) + 0.5;
     ctx.moveTo(0, y);
     ctx.lineTo(size, y);
@@ -19,6 +19,8 @@ function renderGrid(ctx, size, cell) {
 }
 
 function renderMaze(ctx, maze, cell) {
+  const theme = COLORS.LEVEL_THEMES[(maze.level - 1) % COLORS.LEVEL_THEMES.length];
+
   for (let y = 0; y < maze.rows; y += 1) {
     for (let x = 0; x < maze.cols; x += 1) {
       const px = x * cell;
@@ -26,9 +28,9 @@ function renderMaze(ctx, maze, cell) {
       const tile = maze.grid[y][x];
 
       if (tile === TILE.WALL) {
-        ctx.fillStyle = COLORS.WALL_GLOW;
+        ctx.fillStyle = theme.wallGlow;
         ctx.fillRect(px + 1, py + 1, cell - 2, cell - 2);
-        ctx.strokeStyle = COLORS.WALL_STROKE;
+        ctx.strokeStyle = theme.wallStroke;
         ctx.lineWidth = 1.5;
         ctx.strokeRect(px + 2, py + 2, cell - 4, cell - 4);
       } else if (tile === TILE.HUB) {
@@ -42,7 +44,60 @@ function renderMaze(ctx, maze, cell) {
   }
 }
 
-function renderPills(ctx, maze, cell, elapsedSec) {
+function renderWarpPortals(ctx, maze, cell, elapsedSec) {
+  if (!maze.warpTunnels) return;
+  const alpha = 0.55 + 0.35 * Math.sin(elapsedSec * 4.5);
+  ctx.save();
+  ctx.strokeStyle = COLORS.WARP_PORTAL;
+  ctx.fillStyle = `rgba(167, 139, 250, ${(alpha * 0.25).toFixed(2)})`;
+  ctx.lineWidth = 2;
+
+  for (const portal of maze.warpTunnels) {
+    const px = portal.x * cell;
+    const py = portal.y * cell;
+    const pad = Math.max(2, cell * 0.12);
+    ctx.fillRect(px + pad, py + pad, cell - pad * 2, cell - pad * 2);
+
+    ctx.globalAlpha = alpha;
+    ctx.beginPath();
+    if (portal.edge === 'TOP' || portal.edge === 'BOTTOM') {
+      const edgeY = portal.edge === 'TOP' ? py + 2 : py + cell - 2;
+      ctx.moveTo(px + pad, edgeY);
+      ctx.lineTo(px + cell - pad, edgeY);
+    } else {
+      const edgeX = portal.edge === 'LEFT' ? px + 2 : px + cell - 2;
+      ctx.moveTo(edgeX, py + pad);
+      ctx.lineTo(edgeX, py + cell - pad);
+    }
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+
+  ctx.restore();
+}
+
+function drawStar(ctx, cx, cy, outerR, innerR) {
+  ctx.beginPath();
+  for (let i = 0; i < 10; i += 1) {
+    const angle = -Math.PI / 2 + (i * Math.PI) / 5;
+    const r = i % 2 === 0 ? outerR : innerR;
+    const x = cx + Math.cos(angle) * r;
+    const y = cy + Math.sin(angle) * r;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+}
+
+function isSpecialExpiring(remainingMs, elapsedSec) {
+  return (
+    remainingMs > 0 &&
+    remainingMs <= TIMINGS.SPECIAL_PILL_WARNING_MS &&
+    Math.floor(elapsedSec * 10) % 2 === 1
+  );
+}
+
+function renderPills(ctx, maze, cell, elapsedSec, specialPills) {
   const pulse = 0.82 + 0.18 * Math.sin(elapsedSec * 5);
 
   for (let y = 0; y < maze.rows; y += 1) {
@@ -83,6 +138,31 @@ function renderPills(ctx, maze, cell, elapsedSec) {
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
+      } else if (pill === PILL.STAR) {
+        if (isSpecialExpiring(specialPills?.starRemainingMs ?? 0, elapsedSec)) continue;
+        const outerR = Math.max(5, cell * 0.34 * pulse);
+        ctx.fillStyle = COLORS.PILL_STAR;
+        ctx.strokeStyle = '#fbcfe8';
+        ctx.lineWidth = 1.25;
+        drawStar(ctx, cx, cy, outerR, outerR * 0.45);
+        ctx.fill();
+        ctx.stroke();
+      } else if (pill === PILL.LIFE) {
+        if (isSpecialExpiring(specialPills?.lifeRemainingMs ?? 0, elapsedSec)) continue;
+        const r = Math.max(6, cell * 0.34 * pulse);
+        ctx.fillStyle = 'rgba(74, 222, 128, 0.2)';
+        ctx.strokeStyle = COLORS.PILL_LIFE;
+        ctx.lineWidth = 1.75;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = COLORS.PILL_LIFE;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = `700 ${Math.max(8, Math.round(cell * 0.34))}px ui-monospace, monospace`;
+        ctx.fillText('+1', cx, cy + 0.5);
       }
     }
   }
@@ -187,14 +267,15 @@ export function createRenderer(ctx) {
   function render(state) {
     if (!ctx) return;
     const size = state.boardPx;
-    const cell = size / GRID.COLS;
+    const cell = size / state.maze.cols;
 
     ctx.fillStyle = COLORS.BG;
     ctx.fillRect(0, 0, size, size);
 
-    renderGrid(ctx, size, cell);
+    renderGrid(ctx, size, cell, state.maze.cols, state.maze.rows);
     renderMaze(ctx, state.maze, cell);
-    renderPills(ctx, state.maze, cell, state.elapsedSec);
+    renderWarpPortals(ctx, state.maze, cell, state.elapsedSec);
+    renderPills(ctx, state.maze, cell, state.elapsedSec, state.specialPills);
     renderHero(ctx, state.hero, cell, state.elapsedSec);
     renderGhosts(ctx, state.ghosts, cell, state.overdriveMs, state.elapsedSec);
 
