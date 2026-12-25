@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.0.6] - 2026-12-26
+
+### Added
+- **Theme Engine (`src/theme.js`):** Session-scoped theme engine defaulting to `System` (`prefers-color-scheme`), with curated presets (`Classic`, `Midnight Paper`, `Slate Ivory`) and `Custom` background/text color pickers while preserving neon maze, hero, and ghost colors.
+- **Even-Level Bonus Life:** Clearing an even level starting at Level 2 awards `+1` life (capped at `9`) and displays `+1 BONUS LIFE` on the `LEVEL CLEAR` overlay.
+- **Pause-at-Level-Start Setting:** Levels now start paused by default (`Pause at Level Start` configurable in Settings) and resume on `Space`, `P`, `Enter`, canvas tap, or any directional key/swipe.
+
+### Changed
+- **Pause UX & Resume Animation:** Hides ghosts while paused so the maze is uncluttered, renders the hero above the overlay with a pulsing highlight ring, and plays a `2000ms` scale-down (`1.65×` → `1.0×`) resume animation.
+- **Per-Sentinel Ghost Speeds:** Applied distinct `speedMultiplier` values (`Cipher: 1.00`, `Vector: 0.92`, `Glitch: 0.86`, `Proxy: 0.80`) on top of base + level speed, with returning and vulnerable ghosts moving at `0.5×` their own base speed.
+
 ## [1.0.5] - 2026-12-25
 
 ### Added
