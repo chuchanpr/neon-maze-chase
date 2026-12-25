@@ -33,6 +33,7 @@ const prefsUi = {
   soundVolume: document.getElementById('pref-sound-volume'),
   soundVolumeValue: document.getElementById('pref-sound-volume-value'),
   immunityPill: document.getElementById('pref-immunity-pill'),
+  randomizePills: document.getElementById('pref-randomize-pills'),
   pauseLevelStartCheckbox: document.getElementById('pref-pause-level-start'),
   themeModeSelect: document.getElementById('pref-theme-mode'),
   themePresetSelect: document.getElementById('pref-theme-preset'),
@@ -50,6 +51,7 @@ const prefs = {
   soundEnabled: AUDIO.DEFAULT_ENABLED,
   soundVolume: AUDIO.DEFAULT_VOLUME,
   immunityPillAffectsHouse: true,
+  randomizePowerPills: false,
   pauseAtLevelStart: true,
 };
 
@@ -69,7 +71,15 @@ function getOverdriveDurationMs(level) {
   );
 }
 
-const initialMaze = createMaze(1, undefined, { cols: prefs.gridSize, rows: prefs.gridSize });
+function getMazeOptions() {
+  return {
+    cols: prefs.gridSize,
+    rows: prefs.gridSize,
+    randomizePowerPills: prefs.randomizePowerPills,
+  };
+}
+
+const initialMaze = createMaze(1, undefined, getMazeOptions());
 
 const COLLISION_RADIUS_TILES = 0.6;
 const LEVEL_CLEAR_DURATION_MS = 1800;
@@ -218,7 +228,7 @@ function advanceLevel() {
   state.paused = prefs.pauseAtLevelStart;
   state.awaitingLevelStart = prefs.pauseAtLevelStart;
   state.overdriveMaxMs = getOverdriveDurationMs(state.level);
-  state.maze = createMaze(state.level, undefined, { cols: prefs.gridSize, rows: prefs.gridSize });
+  state.maze = createMaze(state.level, undefined, getMazeOptions());
   state.input?.clearBuffer();
   resetSpecialPillsForLevel();
   resetPositions();
@@ -235,7 +245,7 @@ function restartGame() {
   state.levelClearMs = 0;
   state.levelClearBonusLife = false;
   state.overdriveMaxMs = getOverdriveDurationMs(1);
-  state.maze = createMaze(1, undefined, { cols: prefs.gridSize, rows: prefs.gridSize });
+  state.maze = createMaze(1, undefined, getMazeOptions());
   state.input?.clearBuffer();
   resetSpecialPillsForLevel();
   resetPositions();
@@ -492,6 +502,7 @@ function openPrefsModal() {
   if (prefsUi.soundVolume) prefsUi.soundVolume.value = String(volumePct);
   if (prefsUi.soundVolumeValue) prefsUi.soundVolumeValue.textContent = `${volumePct}%`;
   if (prefsUi.immunityPill) prefsUi.immunityPill.checked = prefs.immunityPillAffectsHouse;
+  if (prefsUi.randomizePills) prefsUi.randomizePills.checked = prefs.randomizePowerPills;
   if (prefsUi.pauseLevelStartCheckbox) {
     prefsUi.pauseLevelStartCheckbox.checked = prefs.pauseAtLevelStart;
   }
@@ -546,6 +557,9 @@ function applyPrefs() {
   }
   if (prefsUi.immunityPill) {
     prefs.immunityPillAffectsHouse = prefsUi.immunityPill.checked;
+  }
+  if (prefsUi.randomizePills) {
+    prefs.randomizePowerPills = prefsUi.randomizePills.checked;
   }
   syncAudioUi();
   if (prefsUi.pauseLevelStartCheckbox) {

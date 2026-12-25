@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.0.9] - 2026-12-26
+
+### Added
+- **Randomized Immunity Pill Placement (`index.html`, `src/maze.js`, `src/main.js`):** Added a session-scoped `RANDOMIZE IMMUNITY PILLS` checkbox in Settings (default off). When enabled, the 4 immunity (`PILL.POWER`) pills spawn at randomized `TILE.CORRIDOR` locations—1 per maze quadrant, excluding `heroSpawn` and the ghost hub—using the maze's seeded RNG.
+
 ## [1.0.8] - 2026-12-26
 
 ### Changed
