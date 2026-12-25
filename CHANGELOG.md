@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.0.7] - 2026-12-26
+
+### Changed
+- **Immunity Pill Timer Stacking (`src/main.js`):** Consuming an immunity (power) pill while immunity is already active now extends `state.overdriveMs` by the level's pill duration instead of resetting it, updates `state.overdriveMaxMs` to match the stacked total for smooth HUD bar drainage, and preserves `state.ghostComboIndex` across stacked pills.
+
 ## [1.0.6] - 2026-12-26
 
 ### Added
