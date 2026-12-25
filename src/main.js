@@ -1,4 +1,6 @@
 import { COLORS, GRID, SCORING, TIMINGS } from './config.js';
+import { createHero } from './entities/hero.js';
+import { createInput } from './input.js';
 import { createMaze, PILL, TILE } from './maze.js';
 
 const canvas = document.getElementById('game-canvas');
@@ -9,16 +11,23 @@ const hud = {
   highScore: document.getElementById('hud-high-score'),
   level: document.getElementById('hud-level'),
   lives: document.getElementById('hud-lives'),
+  overdriveFill: document.getElementById('overdrive-fill'),
 };
+
+const initialMaze = createMaze(1);
 
 const state = {
   score: 0,
   highScore: 0,
   level: 1,
   lives: SCORING.INITIAL_LIVES,
+  paused: false,
+  overdriveMs: 0,
   elapsedSec: 0,
   boardPx: GRID.LOGICAL_SIZE,
-  maze: createMaze(1),
+  maze: initialMaze,
+  hero: createHero(initialMaze.heroSpawn),
+  input: null,
 };
 
 function syncCanvasSize() {
@@ -42,6 +51,14 @@ function updateHud() {
   if (hud.highScore) hud.highScore.textContent = String(state.highScore);
   if (hud.level) hud.level.textContent = String(state.level);
   if (hud.lives) hud.lives.textContent = String(state.lives);
+
+  if (hud.overdriveFill) {
+    const ratio = Math.max(0, Math.min(1, state.overdriveMs / TIMINGS.POWER_PILL_DURATION_MS));
+    hud.overdriveFill.style.width = `${(ratio * 100).toFixed(1)}%`;
+    const isWarning = state.overdriveMs > 0 && state.overdriveMs <= TIMINGS.POWER_PILL_WARNING_MS;
+    const flickerOff = isWarning && Math.floor(state.elapsedSec * 10) % 2 === 1;
+    hud.overdriveFill.style.opacity = flickerOff ? '0.35' : '1';
+  }
 }
 
 function renderMaze(cell) {
@@ -104,6 +121,42 @@ function renderPills(cell, elapsedSec) {
   }
 }
 
+function renderHero(cell, elapsedSec) {
+  const { hero } = state;
+  const heroX = (hero.x + 0.5) * cell;
+  const heroY = (hero.y + 0.5) * cell;
+  const radius = Math.max(4, cell * 0.32 * (0.9 + 0.1 * Math.sin(elapsedSec * 6)));
+
+  ctx.fillStyle = COLORS.HERO;
+  ctx.beginPath();
+  ctx.arc(heroX, heroY, radius, 0, Math.PI * 2);
+  ctx.fill();
+
+  if (hero.dir) {
+    ctx.fillStyle = COLORS.BG;
+    ctx.beginPath();
+    ctx.arc(
+      heroX + hero.dir.dx * radius * 0.4,
+      heroY + hero.dir.dy * radius * 0.4,
+      Math.max(1.5, radius * 0.22),
+      0,
+      Math.PI * 2
+    );
+    ctx.fill();
+  }
+}
+
+function renderPausedOverlay(size) {
+  ctx.fillStyle = 'rgba(7, 9, 19, 0.72)';
+  ctx.fillRect(0, 0, size, size);
+
+  ctx.fillStyle = COLORS.HERO;
+  ctx.font = `700 ${Math.max(18, Math.round(size * 0.055))}px ui-monospace, monospace`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('PAUSED', size / 2, size / 2);
+}
+
 function render(elapsedSec) {
   if (!ctx) return;
   const size = state.boardPx;
@@ -129,14 +182,35 @@ function render(elapsedSec) {
 
   renderMaze(cell);
   renderPills(cell, elapsedSec);
+  renderHero(cell, elapsedSec);
 
-  const heroX = (state.maze.heroSpawn.x + 0.5) * cell;
-  const heroY = (state.maze.heroSpawn.y + 0.5) * cell;
-  const radius = Math.max(4, cell * 0.32 * (0.85 + 0.15 * Math.sin(elapsedSec * 4)));
-  ctx.fillStyle = COLORS.HERO;
-  ctx.beginPath();
-  ctx.arc(heroX, heroY, radius, 0, Math.PI * 2);
-  ctx.fill();
+  if (state.paused) {
+    renderPausedOverlay(size);
+  }
+}
+
+function update(dt) {
+  if (state.paused) return;
+
+  if (state.overdriveMs > 0) {
+    state.overdriveMs = Math.max(0, state.overdriveMs - dt * 1000);
+  }
+
+  const bufferedDir = state.input?.getBufferedDirection() ?? null;
+  const result = state.hero.update(dt, state.maze, bufferedDir);
+
+  if (result.consumedBuffer) {
+    state.input?.clearBuffer();
+  }
+  if (result.scoreDelta > 0) {
+    state.score += result.scoreDelta;
+    if (state.score > state.highScore) {
+      state.highScore = state.score;
+    }
+  }
+  if (result.activatedOverdrive) {
+    state.overdriveMs = TIMINGS.POWER_PILL_DURATION_MS;
+  }
 }
 
 let lastTimestamp = null;
@@ -148,6 +222,8 @@ function tick(timestamp) {
   lastTimestamp = timestamp;
   state.elapsedSec += dt;
 
+  update(dt);
+  updateHud();
   render(state.elapsedSec);
   window.requestAnimationFrame(tick);
 }
@@ -155,6 +231,11 @@ function tick(timestamp) {
 function init() {
   if (!canvas || !ctx) return;
   syncCanvasSize();
+  state.input = createInput(canvas, {
+    onTogglePause: () => {
+      state.paused = !state.paused;
+    },
+  });
   updateHud();
   window.addEventListener('resize', syncCanvasSize);
   window.requestAnimationFrame(tick);
