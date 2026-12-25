@@ -22,6 +22,7 @@ Execute every phase and feature strictly in this order using an isolated **Git w
 2. **Review** — Audit all changed files against `AGENTS.md` for compliance, simplification, reusability, edge-case/runtime bugs, and security issues (XSS, unsafe DOM injection, cookie flags, CSP).
 3. **Pre-PR Browser Smoke Test** — Serve over a local HTTP server and verify in a live browser with zero console/runtime errors. Capture screenshots of at least the default Light Mode and Dark Mode states and attach/reference them in the PR before merge.
 4. **Commit + PR** — Commit and open a PR against `main` using the required PR format:
+   - Bump `VERSION` (SemVer `X.Y.Z`) and add a matching `## [X.Y.Z]` section in `CHANGELOG.md` whenever the PR should trigger a new GitHub Release and GitHub Pages deployment upon merge.
    - **Never** open a PR with an empty body or rely on `gh pr create --fill` alone.
    - Always pass `--body-file` (or explicit `--body`) containing `## What`, `## Why`, `## How`, and (for bug fixes) `## Proof of Fix`:
      - **What:** Summary of changes.

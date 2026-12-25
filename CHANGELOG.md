@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.0.8] - 2026-12-26
+
+### Changed
+- **Release-Gated GitHub Pages Deployment (`.github/workflows/release.yml`):** Added a `deploy-pages` job (`actions/configure-pages`, `actions/upload-pages-artifact`, `actions/deploy-pages`) gated on `needs.release.outputs.created == 'true'` so GitHub Pages deploys only when a PR bumping `VERSION` and `CHANGELOG.md` is merged to `main` and creates a new release tag.
+- **Workflow & Documentation Sync:** Updated `.agents/skills/build-workflow/SKILL.md`, `AGENTS.md`, `docs/repo-ci-release-workflow.md`, `CONTRIBUTING.md`, and `README.md` to document release-gated GitHub Pages deployments.
+
 ## [1.0.7] - 2026-12-26
 
 ### Changed
