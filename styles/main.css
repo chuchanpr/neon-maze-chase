@@ -1,5 +1,5 @@
 :root {
-  --bg: #070913;
+  --bg: #000;
   --surface: #0d1224;
   --border: #1e2a4a;
   --text: #e2e8f0;
@@ -10,6 +10,7 @@
   --hud-green: #4ade80;
   --hud-blue: #38bdf8;
   --hud-red: #f87171;
+  --backdrop: rgb(0 0 0 / 82%);
   --board-width: min(92vw, 76dvh, 630px);
 }
 
@@ -202,12 +203,14 @@ body {
   align-items: center;
   justify-content: center;
   padding: 16px;
-  background: rgb(7 9 19 / 82%);
+  background: var(--backdrop);
   z-index: 10;
 }
 
 .modal-panel {
-  width: min(92vw, 360px);
+  width: min(92vw, 380px);
+  max-height: 92dvh;
+  overflow-y: auto;
   padding: 18px;
   background: var(--surface);
   border: 1px solid var(--cyan);
@@ -234,10 +237,6 @@ body {
   gap: 6px;
 }
 
-.pref-row-action {
-  gap: 8px;
-}
-
 .pref-row-inline {
   flex-direction: row;
   align-items: center;
@@ -245,10 +244,30 @@ body {
 }
 
 .pref-checkbox {
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   accent-color: var(--cyan);
   cursor: pointer;
+}
+
+.pref-colors-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.pref-color {
+  width: 100%;
+  height: 36px;
+  padding: 2px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.pref-row-action {
+  gap: 8px;
 }
 
 .pref-range-wrap {

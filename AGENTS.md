@@ -19,7 +19,7 @@ Execute every phase and feature strictly in this order using an isolated **Git w
 
 1. **Build (in Git Worktree)** — Create a dedicated worktree and feature branch from `main`; implement per the locked plan in `plan/`.
 2. **Review** — Audit all changed files against `AGENTS.md` for compliance, simplification, reusability, edge-case/runtime bugs, and security issues (XSS, unsafe DOM injection, cookie flags, CSP).
-3. **Pre-PR Browser Smoke Test** — Serve over a local HTTP server and verify in a live browser with zero console/runtime errors.
+3. **Pre-PR Browser Smoke Test** — Serve over a local HTTP server and verify in a live browser with zero console/runtime errors. Capture screenshots of at least the default Light Mode and Dark Mode states and attach/reference them in the PR before merge.
 4. **Commit + PR** — Commit and open a PR against `main` using the required PR format:
    - **Never** open a PR with an empty body or rely on `gh pr create --fill` alone.
    - Always pass `--body-file` (or explicit `--body`) containing `## What`, `## Why`, `## How`, and (for bug fixes) `## Proof of Fix`:
@@ -33,7 +33,7 @@ Execute every phase and feature strictly in this order using an isolated **Git w
    - Ask the user's preference if a finding would alter game behavior or the locked plan.
    - Explore the codebase to find the simplest path if a fix is needed, or revert and fix cleanly on regression.
    - Always reply to every review comment (explaining the fix or why no change was made) and resolve all inline review threads.
-6. **Post-Copilot Browser Smoke Test** — Re-run the live browser smoke test after Copilot review is clean.
+6. **Post-Copilot Browser Smoke Test** — Re-run the live browser smoke test after Copilot review is clean, re-capturing default Light Mode and Dark Mode screenshots if visual or UI changes were made.
 7. **Merge** — Merge the PR into `main`.
 8. **Clean Up** — After merge:
    - Update the plan's status line (e.g., `Status: Built PR #<number> merged to main`).

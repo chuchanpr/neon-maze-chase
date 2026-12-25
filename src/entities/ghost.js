@@ -11,6 +11,7 @@ const SENTINEL_DEFS = Object.freeze([
     name: 'Cipher',
     role: 'hunter',
     color: COLORS.GHOST_CIPHER,
+    speedMultiplier: SPEEDS.GHOST_SPEED_MULTIPLIERS.cipher,
     epsilon: 0.2,
     releaseIndex: 0,
     hubOffset: Object.freeze({ dx: 0, dy: -1 }),
@@ -20,6 +21,7 @@ const SENTINEL_DEFS = Object.freeze([
     name: 'Vector',
     role: 'ambusher',
     color: COLORS.GHOST_VECTOR,
+    speedMultiplier: SPEEDS.GHOST_SPEED_MULTIPLIERS.vector,
     epsilon: 0.22,
     releaseIndex: 3,
     hubOffset: Object.freeze({ dx: -1, dy: 0 }),
@@ -29,6 +31,7 @@ const SENTINEL_DEFS = Object.freeze([
     name: 'Glitch',
     role: 'flanker',
     color: COLORS.GHOST_GLITCH,
+    speedMultiplier: SPEEDS.GHOST_SPEED_MULTIPLIERS.glitch,
     epsilon: 0.25,
     releaseIndex: 1,
     hubOffset: Object.freeze({ dx: 1, dy: 0 }),
@@ -38,6 +41,7 @@ const SENTINEL_DEFS = Object.freeze([
     name: 'Proxy',
     role: 'roamer',
     color: COLORS.GHOST_PROXY,
+    speedMultiplier: SPEEDS.GHOST_SPEED_MULTIPLIERS.proxy,
     epsilon: 0.35,
     releaseIndex: 2,
     hubOffset: Object.freeze({ dx: 0, dy: 1 }),
@@ -255,13 +259,17 @@ function createGhost(def, ghostHub) {
       return;
     }
 
-    const normalSpeed = SPEEDS.GHOST_TILES_PER_SEC + Math.min(
+    const levelBonus = Math.min(
       SPEEDS.GHOST_MAX_BONUS,
       Math.max(0, level - 1) * SPEEDS.GHOST_LEVEL_STEP
     );
-    const speed = state.mode === 'returning'
-      ? normalSpeed * SPEEDS.GHOST_RETURN_MULTIPLIER
-      : normalSpeed;
+    const baseSpeed = (SPEEDS.GHOST_TILES_PER_SEC + levelBonus) * def.speedMultiplier;
+    let speed = baseSpeed;
+    if (state.mode === 'returning') {
+      speed = baseSpeed * SPEEDS.GHOST_RETURN_MULTIPLIER;
+    } else if (state.vulnerable) {
+      speed = baseSpeed * SPEEDS.GHOST_VULNERABLE_MULTIPLIER;
+    }
     const spawn = getSpawnPosition(maze.ghostHub, def.hubOffset);
     let remaining = speed * dt;
 

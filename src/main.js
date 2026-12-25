@@ -6,6 +6,7 @@ import { createInput } from './input.js';
 import { createMaze, normalizeOddSize, PILL } from './maze.js';
 import { createRenderer } from './renderer.js';
 import { clearHighScore, loadHighScore, saveHighScore } from './storage.js';
+import { createThemeManager } from './theme.js';
 
 const canvas = document.getElementById('game-canvas');
 const ctx = canvas?.getContext('2d') ?? null;
@@ -32,6 +33,11 @@ const prefsUi = {
   soundVolume: document.getElementById('pref-sound-volume'),
   soundVolumeValue: document.getElementById('pref-sound-volume-value'),
   immunityPill: document.getElementById('pref-immunity-pill'),
+  pauseLevelStartCheckbox: document.getElementById('pref-pause-level-start'),
+  themeModeSelect: document.getElementById('pref-theme-mode'),
+  themePresetSelect: document.getElementById('pref-theme-preset'),
+  colorBgInput: document.getElementById('pref-color-bg'),
+  colorTextInput: document.getElementById('pref-color-text'),
   clearBtn: document.getElementById('btn-clear-high-score'),
   status: document.getElementById('prefs-status'),
   cancelBtn: document.getElementById('btn-prefs-cancel'),
@@ -44,6 +50,7 @@ const prefs = {
   soundEnabled: AUDIO.DEFAULT_ENABLED,
   soundVolume: AUDIO.DEFAULT_VOLUME,
   immunityPillAffectsHouse: true,
+  pauseAtLevelStart: true,
 };
 
 const audio = createAudioEngine({
@@ -89,9 +96,12 @@ const state = {
   highScore: loadHighScore(),
   level: 1,
   lives: prefs.startingLives,
-  paused: false,
+  paused: prefs.pauseAtLevelStart,
+  awaitingLevelStart: prefs.pauseAtLevelStart,
+  heroResumeAnimMs: 0,
   gameOver: false,
   levelClearMs: 0,
+  levelClearBonusLife: false,
   overdriveMs: 0,
   overdriveMaxMs: getOverdriveDurationMs(1),
   ghostComboIndex: 0,
@@ -101,10 +111,28 @@ const state = {
   hero: createHero(initialMaze.heroSpawn),
   ghosts: createGhostGang(initialMaze.ghostHub),
   specialPills: { starRemainingMs: 0, lifeRemainingMs: 0 },
+  theme: null,
   input: null,
 };
 
 let wasPausedBeforePrefs = false;
+
+function syncThemeInputs() {
+  const themeState = themeManager.getState();
+  const activeColors = themeState.customColors[themeState.activeScheme];
+  if (prefsUi.themeModeSelect) prefsUi.themeModeSelect.value = themeState.mode;
+  if (prefsUi.themePresetSelect) prefsUi.themePresetSelect.value = themeState.preset;
+  if (prefsUi.colorBgInput) prefsUi.colorBgInput.value = activeColors.bg;
+  if (prefsUi.colorTextInput) prefsUi.colorTextInput.value = activeColors.text;
+}
+
+const themeManager = createThemeManager({
+  onChange: (resolved) => {
+    state.theme = resolved;
+    syncThemeInputs();
+  },
+});
+state.theme = themeManager.apply();
 
 function isPrefsOpen() {
   return Boolean(prefsUi.modal && !prefsUi.modal.hidden);
@@ -177,8 +205,18 @@ function resetPositions() {
   }
 }
 
+function resumeFromPause() {
+  state.paused = false;
+  state.awaitingLevelStart = false;
+  state.heroResumeAnimMs = TIMINGS.HERO_RESUME_ANIM_MS;
+}
+
 function advanceLevel() {
   state.level += 1;
+  state.levelClearBonusLife = false;
+  state.heroResumeAnimMs = 0;
+  state.paused = prefs.pauseAtLevelStart;
+  state.awaitingLevelStart = prefs.pauseAtLevelStart;
   state.overdriveMaxMs = getOverdriveDurationMs(state.level);
   state.maze = createMaze(state.level, undefined, { cols: prefs.gridSize, rows: prefs.gridSize });
   state.input?.clearBuffer();
@@ -190,9 +228,12 @@ function restartGame() {
   state.score = 0;
   state.level = 1;
   state.lives = prefs.startingLives;
-  state.paused = false;
+  state.paused = prefs.pauseAtLevelStart;
+  state.awaitingLevelStart = prefs.pauseAtLevelStart;
+  state.heroResumeAnimMs = 0;
   state.gameOver = false;
   state.levelClearMs = 0;
+  state.levelClearBonusLife = false;
   state.overdriveMaxMs = getOverdriveDurationMs(1);
   state.maze = createMaze(1, undefined, { cols: prefs.gridSize, rows: prefs.gridSize });
   state.input?.clearBuffer();
@@ -281,6 +322,9 @@ function update(dt) {
   if (state.paused || state.gameOver) return;
 
   const dtMs = dt * 1000;
+  if (state.heroResumeAnimMs > 0) {
+    state.heroResumeAnimMs = Math.max(0, state.heroResumeAnimMs - dtMs);
+  }
 
   if (state.levelClearMs > 0) {
     state.levelClearMs = Math.max(0, state.levelClearMs - dtMs);
@@ -343,6 +387,11 @@ function update(dt) {
 
   if (state.maze.getRemainingStandardPills() === 0) {
     state.levelClearMs = LEVEL_CLEAR_DURATION_MS;
+    state.levelClearBonusLife = false;
+    if (state.level >= 2 && state.level % 2 === 0 && state.lives < SCORING.MAX_LIVES) {
+      state.lives += 1;
+      state.levelClearBonusLife = true;
+    }
     state.overdriveMs = 0;
     state.ghostComboIndex = 0;
     for (const ghost of state.ghosts) {
@@ -438,6 +487,10 @@ function openPrefsModal() {
   if (prefsUi.soundVolume) prefsUi.soundVolume.value = String(volumePct);
   if (prefsUi.soundVolumeValue) prefsUi.soundVolumeValue.textContent = `${volumePct}%`;
   if (prefsUi.immunityPill) prefsUi.immunityPill.checked = prefs.immunityPillAffectsHouse;
+  if (prefsUi.pauseLevelStartCheckbox) {
+    prefsUi.pauseLevelStartCheckbox.checked = prefs.pauseAtLevelStart;
+  }
+  syncThemeInputs();
   if (prefsUi.status) prefsUi.status.textContent = '';
   prefsUi.modal.hidden = false;
 }
@@ -490,8 +543,31 @@ function applyPrefs() {
     prefs.immunityPillAffectsHouse = prefsUi.immunityPill.checked;
   }
   syncAudioUi();
+  if (prefsUi.pauseLevelStartCheckbox) {
+    prefs.pauseAtLevelStart = prefsUi.pauseLevelStartCheckbox.checked;
+  }
   if (prefsUi.modal) prefsUi.modal.hidden = true;
   restartGame();
+}
+
+function onThemeModeChange() {
+  if (prefsUi.themeModeSelect) {
+    themeManager.setMode(prefsUi.themeModeSelect.value);
+  }
+}
+
+function onThemePresetChange() {
+  if (prefsUi.themePresetSelect) {
+    themeManager.setPreset(prefsUi.themePresetSelect.value);
+  }
+}
+
+function onCustomColorInput() {
+  const scheme = themeManager.getState().activeScheme;
+  themeManager.setCustomColors(scheme, {
+    bg: prefsUi.colorBgInput?.value,
+    text: prefsUi.colorTextInput?.value,
+  });
 }
 
 function onClearHighScore() {
@@ -528,8 +604,11 @@ function onGlobalKeyDown(event) {
 
 function onCanvasTap() {
   audio.unlock();
-  if (state.gameOver && !isPrefsOpen()) {
+  if (isPrefsOpen()) return;
+  if (state.gameOver) {
     restartGame();
+  } else if (state.awaitingLevelStart && state.levelClearMs === 0) {
+    resumeFromPause();
   }
 }
 
@@ -539,7 +618,21 @@ function init() {
   state.input = createInput(canvas, {
     onTogglePause: () => {
       if (state.gameOver || state.levelClearMs > 0 || isPrefsOpen()) return;
-      state.paused = !state.paused;
+      if (state.paused) {
+        resumeFromPause();
+      } else {
+        state.paused = true;
+      }
+    },
+    onConfirmStart: () => {
+      if (state.awaitingLevelStart && !state.gameOver && state.levelClearMs === 0 && !isPrefsOpen()) {
+        resumeFromPause();
+      }
+    },
+    onDirectionInput: () => {
+      if (state.awaitingLevelStart && !state.gameOver && state.levelClearMs === 0 && !isPrefsOpen()) {
+        resumeFromPause();
+      }
     },
     isBlocked: isPrefsOpen,
   });
@@ -553,6 +646,10 @@ function init() {
   prefsUi.openBtn?.addEventListener('click', openPrefsModal);
   prefsUi.gridSelect?.addEventListener('change', onGridSelectChange);
   prefsUi.soundVolume?.addEventListener('input', onModalVolumeInput);
+  prefsUi.themeModeSelect?.addEventListener('change', onThemeModeChange);
+  prefsUi.themePresetSelect?.addEventListener('change', onThemePresetChange);
+  prefsUi.colorBgInput?.addEventListener('input', onCustomColorInput);
+  prefsUi.colorTextInput?.addEventListener('input', onCustomColorInput);
   prefsUi.cancelBtn?.addEventListener('click', closePrefsModal);
   prefsUi.applyBtn?.addEventListener('click', applyPrefs);
   prefsUi.clearBtn?.addEventListener('click', onClearHighScore);

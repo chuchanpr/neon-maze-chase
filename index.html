@@ -137,6 +137,40 @@
         <input class="pref-checkbox" id="pref-immunity-pill" type="checkbox" checked>
       </div>
 
+      <div class="pref-row pref-row-inline">
+        <label class="pref-label" for="pref-pause-level-start">PAUSE AT LEVEL START</label>
+        <input class="pref-checkbox" id="pref-pause-level-start" type="checkbox" checked>
+      </div>
+
+      <div class="pref-row">
+        <label class="pref-label" for="pref-theme-mode">APPEARANCE</label>
+        <select class="pref-select" id="pref-theme-mode">
+          <option value="system" selected>System</option>
+          <option value="dark">Dark</option>
+          <option value="light">Light</option>
+        </select>
+      </div>
+
+      <div class="pref-row">
+        <label class="pref-label" for="pref-theme-preset">THEME</label>
+        <select class="pref-select" id="pref-theme-preset">
+          <option value="classic" selected>Classic (Pure Black / White)</option>
+          <option value="midnight-paper">Midnight / Paper</option>
+          <option value="slate-ivory">Slate / Ivory</option>
+          <option value="custom">Custom</option>
+        </select>
+      </div>
+
+      <div class="pref-colors-grid">
+        <div class="pref-row">
+          <label class="pref-label" for="pref-color-bg">BACKGROUND COLOR</label>
+          <input class="pref-color" id="pref-color-bg" type="color" value="#000000">
+        </div>
+        <div class="pref-row">
+          <label class="pref-label" for="pref-color-text">LABEL &amp; TEXT COLOR</label>
+          <input class="pref-color" id="pref-color-text" type="color" value="#e2e8f0">
+        </div>
+      </div>
       <div class="pref-row pref-row-action">
         <button type="button" class="btn-danger" id="btn-clear-high-score">CLEAR HIGH SCORE</button>
         <span class="prefs-status" id="prefs-status" aria-live="polite"></span>

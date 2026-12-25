@@ -13,6 +13,13 @@ export const SPEEDS = Object.freeze({
   GHOST_LEVEL_STEP: 0.15,
   GHOST_MAX_BONUS: 1.2,
   GHOST_RETURN_MULTIPLIER: 0.5,
+  GHOST_VULNERABLE_MULTIPLIER: 0.5,
+  GHOST_SPEED_MULTIPLIERS: Object.freeze({
+    cipher: 1.0,
+    vector: 0.92,
+    glitch: 0.86,
+    proxy: 0.8,
+  }),
 });
 
 export const TIMINGS = Object.freeze({
@@ -28,6 +35,7 @@ export const TIMINGS = Object.freeze({
   STAR_SPAWN_MAX_MS: 22000,
   LIFE_SPAWN_MIN_MS: 6000,
   LIFE_SPAWN_MAX_MS: 18000,
+  HERO_RESUME_ANIM_MS: 2000,
   MAX_DT_SEC: 0.05,
 });
 

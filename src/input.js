@@ -21,7 +21,10 @@ const KEY_TO_DIR = Object.freeze({
 
 const SWIPE_THRESHOLD_PX = 24;
 
-export function createInput(target, { onTogglePause, isBlocked } = {}) {
+export function createInput(
+  target,
+  { onTogglePause, onConfirmStart, onDirectionInput, isBlocked } = {}
+) {
   let bufferedDir = null;
   let activeTouchId = null;
   let touchStartX = 0;
@@ -39,11 +42,21 @@ export function createInput(target, { onTogglePause, isBlocked } = {}) {
       return;
     }
 
+    if (event.key === 'Enter') {
+      if (!event.repeat && typeof onConfirmStart === 'function') {
+        onConfirmStart();
+      }
+      return;
+    }
+
     const dir = KEY_TO_DIR[event.key];
     if (!dir) return;
 
     if (event.key.startsWith('Arrow')) event.preventDefault();
     bufferedDir = dir;
+    if (typeof onDirectionInput === 'function') {
+      onDirectionInput(dir);
+    }
   }
 
   function onTouchStart(event) {
@@ -71,6 +84,9 @@ export function createInput(target, { onTogglePause, isBlocked } = {}) {
 
       touchStartX = touch.clientX;
       touchStartY = touch.clientY;
+      if (typeof onDirectionInput === 'function') {
+        onDirectionInput(bufferedDir);
+      }
       return;
     }
   }
