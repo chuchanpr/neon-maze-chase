@@ -1,0 +1,70 @@
+---
+name: build-workflow
+description: Strict 8-step worktree-based build and delivery workflow from isolated feature branch creation through review, browser smoke tests, PR (What/Why/How), Copilot review, merge, and cleanup. Use when implementing any locked plan or feature.
+---
+
+# Build Workflow
+
+Execute every phase and feature strictly in this order using an isolated **Git worktree**.
+
+## 1. Build (in Git Worktree)
+
+- Create a dedicated worktree and feature branch from `main` (e.g., `git worktree add -b feat/<slug> .worktrees/<slug> main`).
+- Implement strictly per the locked plan in `plan/` and the Build Guidelines in `AGENTS.md`:
+  - Simplest working solution; no speculative abstractions.
+  - Minimal inline comments (strictly under 2 lines, nothing obvious).
+  - Architecture notes, rationale, and explanations in `docs/`.
+
+## 2. Review
+
+- Audit all changed files against `AGENTS.md` (zero-build static stack, simplest working solution, minimal inline comments under 2 lines, rationale in `docs/`, persistence/cookie rules).
+- Audit all changed files for:
+  - Simplification and reusability.
+  - Edge-case and runtime bugs.
+  - Security issues (XSS, unsafe DOM injection, cookie flags, CSP).
+
+## 3. Pre-PR Browser Smoke Test
+
+- Serve the worktree over a local HTTP server (`python -m http.server 8080` from the worktree root).
+- Open `http://127.0.0.1:8080/` in a live browser (never `file://`).
+- Verify the app/Canvas renders cleanly with zero console or runtime errors.
+
+## 4. Commit + PR
+
+- Commit changes on the feature branch and push to `origin`.
+- Open a PR against `main` using the required PR format:
+
+```markdown
+## What
+Summary of changes.
+
+## Why
+Problem or goal addressed.
+
+## How
+Implementation approach.
+
+## Proof of Fix
+(Required for bug fixes) Command output, test/repro evidence, or browser verification proving the bug is resolved.
+```
+
+## 5. Copilot Review
+
+- Request or wait for Copilot PR review and address all findings.
+- **Revert on Regression:** If a regression is found during any review or smoke test, revert the commit and fix cleanly rather than stacking fix-on-fix commits.
+
+## 6. Post-Copilot Browser Smoke Test
+
+- Re-run the live browser smoke test after Copilot review is clean and all feedback is resolved.
+
+## 7. Merge
+
+- Merge the PR into `main` once checks, Copilot review, and smoke test pass.
+
+## 8. Clean Up
+
+After the PR is merged into `main`:
+1. Update the plan's status line (e.g., `Status: Built PR #<number> merged to main`).
+2. Archive the completed plan into `plan/archive/` (e.g., `plan/archive/plan_v004.md`).
+3. Remove the local Git worktree (`git worktree remove .worktrees/<slug>`).
+4. Delete the feature branch from both local (`git branch -d <branch>`) and remote (`git push origin --delete <branch>`), and pull `main`.

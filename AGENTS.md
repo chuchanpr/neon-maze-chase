@@ -2,17 +2,36 @@
 
 Repository engineering workflow and standards for `f:\Pacman\`.
 
-## Delivery Pipeline
+## Planning Workflow
 
-Execute every phase and feature strictly in this order:
+Execute before implementing any new feature, phase, or architectural change:
 
-1. **Build** — Implement the phase deliverables per the locked spec in `plan/`.
-2. **Review** — Audit all changed files for simplification, reusability, edge-case/runtime bugs, and security (XSS, unsafe DOM injection, cookie flags, CSP).
-3. **Pre-PR Browser Smoke Test** — Serve the repo over a local HTTP server, open in a live browser, and verify the Canvas renders cleanly with zero console or runtime errors.
-4. **Commit + Pull Request** — Commit to a feature branch and open a PR against `main`.
-5. **Copilot Review** — Request/wait for Copilot PR review and address all findings.
+1. **Explore & Prove:** Audit `AGENTS.md`, then research feasibility, hosting/runtime constraints, and technical approach first; bring concrete evidence before locking any spec or design.
+2. **Grill with Questions:** Ask the user clarifying questions on all open requirements; never build a plan on assumptions or choose user preferences silently.
+3. **Lock & Save Plan:**
+   - Decide target code and plan directories.
+   - Save the locked spec/plan to `plan/` using versioned naming: `plan_v001.md` (`001` = `0.0.1`).
+   - **Versioning:** Bump the lower digit (`v002`, `v003`, ...) for minor features/updates; bump the higher digit (`v100`) for the first launch and GitHub commit.
+
+## Delivery Pipeline (Build Workflow)
+
+Execute every phase and feature strictly in this order using an isolated **Git worktree** for each feature/phase:
+
+1. **Build (in Git Worktree)** — Create a dedicated worktree and feature branch from `main`; implement per the locked plan in `plan/`.
+2. **Review** — Audit all changed files against `AGENTS.md` for compliance, simplification, reusability, edge-case/runtime bugs, and security issues (XSS, unsafe DOM injection, cookie flags, CSP).
+3. **Pre-PR Browser Smoke Test** — Serve over a local HTTP server and verify in a live browser with zero console/runtime errors.
+4. **Commit + PR** — Commit and open a PR against `main` using the required PR format:
+   - **What:** Summary of changes.
+   - **Why:** Problem or goal addressed.
+   - **How:** Implementation approach.
+   - **Proof of Fix (required for bug fixes):** Command output, test/repro evidence, or browser verification proving the bug is resolved.
+5. **Copilot Review** — Wait for/request Copilot PR review and address all findings. (If a regression is found during any review or smoke test, revert the commit and fix cleanly rather than stacking fix commits.)
 6. **Post-Copilot Browser Smoke Test** — Re-run the live browser smoke test after Copilot review is clean.
 7. **Merge** — Merge the PR into `main`.
+8. **Clean Up** — After merge:
+   - Update the plan's status line (e.g., `Status: Built PR #<number> merged to main`).
+   - Archive the completed plan into `plan/archive/`.
+   - Remove the local Git worktree and delete the feature branch from both local and remote (`origin`).
 
 ## Build Guidelines
 
