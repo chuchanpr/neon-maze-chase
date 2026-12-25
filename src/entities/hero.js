@@ -1,7 +1,8 @@
 import { SCORING, SPEEDS } from '../config.js';
-import { PILL } from '../maze.js';
+import { DIRECTIONS, PILL } from '../maze.js';
 
 const CENTER_EPSILON = 1e-6;
+const DEFAULT_FACING = DIRECTIONS.find((dir) => dir.name === 'RIGHT');
 
 const PILL_SCORES = Object.freeze({
   [PILL.STANDARD]: SCORING.STANDARD_PILL,
@@ -36,6 +37,8 @@ export function createHero(spawn) {
     x: spawn.x,
     y: spawn.y,
     dir: null,
+    facingDir: DEFAULT_FACING,
+    isMoving: false,
   };
 
   function collectPill(maze, tileX, tileY, result) {
@@ -55,6 +58,8 @@ export function createHero(spawn) {
     state.x = newSpawn.x;
     state.y = newSpawn.y;
     state.dir = null;
+    state.facingDir = DEFAULT_FACING;
+    state.isMoving = false;
   }
 
   function update(dt, maze, bufferedDir) {
@@ -68,6 +73,7 @@ export function createHero(spawn) {
 
     let activeBuffer = bufferedDir;
     let remaining = SPEEDS.HERO_TILES_PER_SEC * dt;
+    let moved = false;
 
     while (remaining > CENTER_EPSILON) {
       if (isAtTileCenter(state.x, state.y)) {
@@ -78,6 +84,7 @@ export function createHero(spawn) {
         const validDirs = maze.getValidDirections(state.x, state.y);
         if (activeBuffer && hasDirection(validDirs, activeBuffer)) {
           state.dir = activeBuffer;
+          state.facingDir = activeBuffer;
           activeBuffer = null;
           result.consumedBuffer = true;
         }
@@ -91,6 +98,7 @@ export function createHero(spawn) {
         if (step.wrapped) {
           state.x = step.x;
           state.y = step.y;
+          moved = true;
           continue;
         }
 
@@ -98,9 +106,11 @@ export function createHero(spawn) {
         state.x += state.dir.dx * move;
         state.y += state.dir.dy * move;
         remaining -= move;
+        if (move > CENTER_EPSILON) moved = true;
       } else {
         if (isOppositeDirection(state.dir, activeBuffer)) {
           state.dir = activeBuffer;
+          state.facingDir = activeBuffer;
           activeBuffer = null;
           result.consumedBuffer = true;
         }
@@ -112,6 +122,7 @@ export function createHero(spawn) {
         state.x += state.dir.dx * move;
         state.y += state.dir.dy * move;
         remaining -= move;
+        if (move > CENTER_EPSILON) moved = true;
 
         if (move >= distToCenter - CENTER_EPSILON) {
           state.x = nextX;
@@ -119,6 +130,8 @@ export function createHero(spawn) {
         }
       }
     }
+
+    state.isMoving = moved;
 
     if (isAtTileCenter(state.x, state.y)) {
       state.x = Math.round(state.x);
@@ -138,6 +151,12 @@ export function createHero(spawn) {
     },
     get dir() {
       return state.dir;
+    },
+    get facingDir() {
+      return state.facingDir;
+    },
+    get isMoving() {
+      return state.isMoving;
     },
     reset,
     update,

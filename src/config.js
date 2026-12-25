@@ -3,6 +3,8 @@ export const GRID = Object.freeze({
   ROWS: 21,
   LOGICAL_SIZE: 630,
   PRESETS: Object.freeze([15, 21, 25]),
+  MIN_CUSTOM_SIZE: 15,
+  MAX_CUSTOM_SIZE: 35,
 });
 
 export const SPEEDS = Object.freeze({
@@ -10,6 +12,7 @@ export const SPEEDS = Object.freeze({
   GHOST_TILES_PER_SEC: 5.6,
   GHOST_LEVEL_STEP: 0.15,
   GHOST_MAX_BONUS: 1.2,
+  GHOST_RETURN_MULTIPLIER: 0.5,
 });
 
 export const TIMINGS = Object.freeze({
@@ -17,6 +20,8 @@ export const TIMINGS = Object.freeze({
   POWER_PILL_LEVEL_STEP_MS: 350,
   MIN_POWER_PILL_DURATION_MS: 4500,
   POWER_PILL_WARNING_MS: 2000,
+  GHOST_RELEASE_INTERVAL_MS: 3000,
+  GHOST_COOLDOWN_MS: 3000,
   SPECIAL_PILL_DURATION_MS: 10000,
   SPECIAL_PILL_WARNING_MS: 2000,
   STAR_SPAWN_MIN_MS: 12000,
@@ -32,7 +37,7 @@ export const SCORING = Object.freeze({
   BONUS_PILL: 150,
   STAR_PILL: 300,
   GHOST_COMBO: Object.freeze([200, 400, 800, 1600]),
-  INITIAL_LIVES: 3,
+  INITIAL_LIVES: 2,
   MIN_LIVES: 1,
   MAX_START_LIVES: 5,
   MAX_LIVES: 9,

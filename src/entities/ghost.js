@@ -1,4 +1,4 @@
-import { COLORS, SPEEDS } from '../config.js';
+import { COLORS, SPEEDS, TIMINGS } from '../config.js';
 import { DIRECTIONS } from '../maze.js';
 
 const CENTER_EPSILON = 1e-6;
@@ -12,6 +12,7 @@ const SENTINEL_DEFS = Object.freeze([
     role: 'hunter',
     color: COLORS.GHOST_CIPHER,
     epsilon: 0.2,
+    releaseIndex: 0,
     hubOffset: Object.freeze({ dx: 0, dy: -1 }),
   }),
   Object.freeze({
@@ -20,6 +21,7 @@ const SENTINEL_DEFS = Object.freeze([
     role: 'ambusher',
     color: COLORS.GHOST_VECTOR,
     epsilon: 0.22,
+    releaseIndex: 3,
     hubOffset: Object.freeze({ dx: -1, dy: 0 }),
   }),
   Object.freeze({
@@ -28,6 +30,7 @@ const SENTINEL_DEFS = Object.freeze([
     role: 'flanker',
     color: COLORS.GHOST_GLITCH,
     epsilon: 0.25,
+    releaseIndex: 1,
     hubOffset: Object.freeze({ dx: 1, dy: 0 }),
   }),
   Object.freeze({
@@ -36,6 +39,7 @@ const SENTINEL_DEFS = Object.freeze([
     role: 'roamer',
     color: COLORS.GHOST_PROXY,
     epsilon: 0.35,
+    releaseIndex: 2,
     hubOffset: Object.freeze({ dx: 0, dy: 1 }),
   }),
 ]);
@@ -136,25 +140,77 @@ function pickDirection(validDirs, currentDir, tileX, tileY, target, vulnerable, 
   return bestDir;
 }
 
+function findShortestReturnDir(maze, startX, startY, targetX, targetY) {
+  if (startX === targetX && startY === targetY) return null;
+
+  const visited = new Uint8Array(maze.cols * maze.rows);
+  visited[startY * maze.cols + startX] = 1;
+  const queue = [];
+
+  for (const dir of maze.getValidDirections(startX, startY)) {
+    const step = maze.getStepTarget(startX, startY, dir);
+    if (step.x === targetX && step.y === targetY) return dir;
+    const idx = step.y * maze.cols + step.x;
+    if (!visited[idx]) {
+      visited[idx] = 1;
+      queue.push({ x: step.x, y: step.y, firstDir: dir });
+    }
+  }
+
+  for (let head = 0; head < queue.length; head += 1) {
+    const node = queue[head];
+    for (const dir of maze.getValidDirections(node.x, node.y)) {
+      const step = maze.getStepTarget(node.x, node.y, dir);
+      if (step.x === targetX && step.y === targetY) return node.firstDir;
+      const idx = step.y * maze.cols + step.x;
+      if (!visited[idx]) {
+        visited[idx] = 1;
+        queue.push({ x: step.x, y: step.y, firstDir: node.firstDir });
+      }
+    }
+  }
+
+  return null;
+}
+
 function createGhost(def, ghostHub) {
-  const spawn = getSpawnPosition(ghostHub, def.hubOffset);
   const state = {
-    x: spawn.x,
-    y: spawn.y,
+    x: 0,
+    y: 0,
     dir: null,
     vulnerable: false,
+    mode: 'active',
+    waitMs: 0,
     roamTarget: { x: 1, y: 1 },
   };
 
-  function respawn(hub) {
+  function respawn(hub, { resetRelease = true } = {}) {
     const pos = getSpawnPosition(hub, def.hubOffset);
     state.x = pos.x;
     state.y = pos.y;
     state.dir = null;
     state.vulnerable = false;
+    if (resetRelease && def.releaseIndex > 0) {
+      state.mode = 'waiting';
+      state.waitMs = def.releaseIndex * TIMINGS.GHOST_RELEASE_INTERVAL_MS;
+    } else {
+      state.mode = 'active';
+      state.waitMs = 0;
+    }
+  }
+
+  respawn(ghostHub, { resetRelease: true });
+
+  function sendHome() {
+    state.vulnerable = false;
+    state.mode = 'returning';
   }
 
   function setVulnerable(isVulnerable) {
+    if (state.mode !== 'active') {
+      state.vulnerable = false;
+      return;
+    }
     if (isVulnerable && !state.vulnerable && state.dir) {
       const reversed = DIRECTIONS.find((d) => d.dx === -state.dir.dx && d.dy === -state.dir.dy);
       if (reversed) state.dir = reversed;
@@ -179,10 +235,22 @@ function createGhost(def, ghostHub) {
   }
 
   function update(dt, maze, hero, cipherGhost, level = 1) {
-    const speed = SPEEDS.GHOST_TILES_PER_SEC + Math.min(
+    if (state.mode === 'waiting' || state.mode === 'cooldown') {
+      state.waitMs = Math.max(0, state.waitMs - dt * 1000);
+      if (state.waitMs === 0) {
+        state.mode = 'active';
+      }
+      return;
+    }
+
+    const normalSpeed = SPEEDS.GHOST_TILES_PER_SEC + Math.min(
       SPEEDS.GHOST_MAX_BONUS,
       Math.max(0, level - 1) * SPEEDS.GHOST_LEVEL_STEP
     );
+    const speed = state.mode === 'returning'
+      ? normalSpeed * SPEEDS.GHOST_RETURN_MULTIPLIER
+      : normalSpeed;
+    const spawn = getSpawnPosition(maze.ghostHub, def.hubOffset);
     let remaining = speed * dt;
 
     while (remaining > CENTER_EPSILON) {
@@ -190,30 +258,43 @@ function createGhost(def, ghostHub) {
         state.x = Math.round(state.x);
         state.y = Math.round(state.y);
 
+        if (state.mode === 'returning' && state.x === spawn.x && state.y === spawn.y) {
+          state.dir = null;
+          state.mode = 'cooldown';
+          state.waitMs = TIMINGS.GHOST_COOLDOWN_MS;
+          break;
+        }
+
         const validDirs = maze.getValidDirections(state.x, state.y);
         if (validDirs.length === 0) {
           state.dir = null;
           break;
         }
 
-        if (def.role === 'roamer') {
-          refreshRoamTarget(maze, hero);
+        let nextDir = null;
+        if (state.mode === 'returning') {
+          nextDir = findShortestReturnDir(maze, state.x, state.y, spawn.x, spawn.y);
+        } else {
+          if (def.role === 'roamer') {
+            refreshRoamTarget(maze, hero);
+          }
+
+          const target = state.vulnerable
+            ? { x: Math.round(hero.x), y: Math.round(hero.y) }
+            : computeTarget(def, maze, hero, cipherGhost, state.roamTarget);
+
+          nextDir = pickDirection(
+            validDirs,
+            state.dir,
+            state.x,
+            state.y,
+            target,
+            state.vulnerable,
+            def.epsilon,
+            maze
+          );
         }
 
-        const target = state.vulnerable
-          ? { x: Math.round(hero.x), y: Math.round(hero.y) }
-          : computeTarget(def, maze, hero, cipherGhost, state.roamTarget);
-
-        const nextDir = pickDirection(
-          validDirs,
-          state.dir,
-          state.x,
-          state.y,
-          target,
-          state.vulnerable,
-          def.epsilon,
-          maze
-        );
         if (!hasDirection(validDirs, nextDir)) {
           state.dir = null;
           break;
@@ -232,7 +313,11 @@ function createGhost(def, ghostHub) {
         state.y += state.dir.dy * move;
         remaining -= move;
       } else {
-        if (!state.dir) break;
+        if (!state.dir) {
+          state.x = Math.round(state.x);
+          state.y = Math.round(state.y);
+          continue;
+        }
         const { nextX, nextY } = getNextCenter(state.x, state.y, state.dir);
         const distToCenter = Math.abs(nextX - state.x) + Math.abs(nextY - state.y);
         const move = Math.min(remaining, distToCenter);
@@ -246,6 +331,19 @@ function createGhost(def, ghostHub) {
           state.y = nextY;
         }
       }
+    }
+
+    if (
+      state.mode === 'returning' &&
+      isAtTileCenter(state.x, state.y) &&
+      Math.round(state.x) === spawn.x &&
+      Math.round(state.y) === spawn.y
+    ) {
+      state.x = spawn.x;
+      state.y = spawn.y;
+      state.dir = null;
+      state.mode = 'cooldown';
+      state.waitMs = TIMINGS.GHOST_COOLDOWN_MS;
     }
   }
 
@@ -266,7 +364,11 @@ function createGhost(def, ghostHub) {
     get vulnerable() {
       return state.vulnerable;
     },
+    get mode() {
+      return state.mode;
+    },
     setVulnerable,
+    sendHome,
     respawn,
     update,
   };
