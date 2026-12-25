@@ -377,9 +377,14 @@ function update(dt) {
     state.lives = Math.min(SCORING.MAX_LIVES, state.lives + 1);
   }
   if (result.activatedOverdrive) {
-    state.overdriveMaxMs = getOverdriveDurationMs(state.level);
-    state.overdriveMs = state.overdriveMaxMs;
-    state.ghostComboIndex = 0;
+    const durationMs = getOverdriveDurationMs(state.level);
+    if (state.overdriveMs > 0) {
+      state.overdriveMs += durationMs;
+    } else {
+      state.overdriveMs = durationMs;
+      state.ghostComboIndex = 0;
+    }
+    state.overdriveMaxMs = state.overdriveMs;
     for (const ghost of state.ghosts) {
       ghost.setVulnerable(true, { includeHouse: prefs.immunityPillAffectsHouse });
     }
