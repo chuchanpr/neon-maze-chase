@@ -15,6 +15,7 @@ Execute every phase and feature strictly in this order using an isolated **Git w
   - Simplest working solution; no speculative abstractions.
   - Minimal inline comments (strictly under 2 lines, nothing obvious).
   - Architecture notes, rationale, and explanations in `docs/`.
+  - If the plan includes any item from `docs/parked_improvements.md`, remove the implemented item(s) from `docs/parked_improvements.md` and renumber the remaining items sequentially.
 
 ## 2. Review
 

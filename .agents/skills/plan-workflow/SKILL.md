@@ -28,3 +28,4 @@ Follow these three steps strictly before writing implementation code for any fea
   - Bump the lower digit (`v002`, `v003`, ...) for minor features, phases, or updates.
   - Bump the higher digit (`v100`) for the first launch and GitHub commit.
 - Include a top-level status line in the plan file (e.g., `Status: Locked — Ready for Build`) so the build workflow can update and archive it upon completion.
+- If the plan implements any item from `docs/parked_improvements.md`, explicitly note the parked improvement item(s) in the plan.
