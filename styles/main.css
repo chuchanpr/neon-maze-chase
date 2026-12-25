@@ -149,6 +149,10 @@ body {
   color: var(--cyan);
 }
 
+.pref-row[hidden] {
+  display: none;
+}
+
 .pref-row {
   display: flex;
   flex-direction: column;
@@ -164,7 +168,8 @@ body {
   color: var(--muted);
 }
 
-.pref-select {
+.pref-select,
+.pref-input {
   padding: 8px 10px;
   background: var(--bg);
   color: var(--text);

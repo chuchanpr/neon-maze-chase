@@ -24,7 +24,7 @@
       </div>
       <div class="hud-item">
         <span class="hud-label">LIVES</span>
-        <span class="hud-value" id="hud-lives">3</span>
+        <span class="hud-value" id="hud-lives">2</span>
       </div>
       <div class="hud-actions">
         <button type="button" class="hud-btn" id="btn-prefs" aria-haspopup="dialog">PREFS</button>
@@ -50,15 +50,29 @@
           <option value="15">15 × 15 (Compact)</option>
           <option value="21" selected>21 × 21 (Classic)</option>
           <option value="25">25 × 25 (Large)</option>
+          <option value="custom">Custom...</option>
         </select>
+      </div>
+
+      <div class="pref-row" id="pref-grid-custom-row" hidden>
+        <label class="pref-label" for="pref-grid-custom">CUSTOM SIZE (ODD 15–35)</label>
+        <input
+          class="pref-input"
+          id="pref-grid-custom"
+          type="number"
+          min="15"
+          max="35"
+          step="2"
+          value="21"
+        >
       </div>
 
       <div class="pref-row">
         <label class="pref-label" for="pref-starting-lives">STARTING LIVES</label>
         <select class="pref-select" id="pref-starting-lives">
           <option value="1">1</option>
-          <option value="2">2</option>
-          <option value="3" selected>3</option>
+          <option value="2" selected>2</option>
+          <option value="3">3</option>
           <option value="4">4</option>
           <option value="5">5</option>
         </select>

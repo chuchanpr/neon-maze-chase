@@ -189,23 +189,18 @@ function renderHero(ctx, hero, cell, elapsedSec) {
     }
   }
 
+  const facing = hero.facingDir ?? { dx: 1, dy: 0 };
+  const angle = Math.atan2(facing.dy, facing.dx);
+  const mouthHalfAngle = hero.isMoving
+    ? 0.04 + 0.58 * (0.5 + 0.5 * Math.sin(elapsedSec * 18))
+    : 0.28;
+
   ctx.fillStyle = COLORS.HERO;
   ctx.beginPath();
-  ctx.arc(heroX, heroY, radius, 0, Math.PI * 2);
+  ctx.moveTo(heroX, heroY);
+  ctx.arc(heroX, heroY, radius, angle + mouthHalfAngle, angle + Math.PI * 2 - mouthHalfAngle);
+  ctx.closePath();
   ctx.fill();
-
-  if (hero.dir) {
-    ctx.fillStyle = COLORS.BG;
-    ctx.beginPath();
-    ctx.arc(
-      heroX + hero.dir.dx * radius * 0.42,
-      heroY + hero.dir.dy * radius * 0.42,
-      Math.max(1.5, radius * 0.22),
-      0,
-      Math.PI * 2
-    );
-    ctx.fill();
-  }
 }
 
 function renderGhosts(ctx, ghosts, cell, overdriveMs, elapsedSec) {
@@ -216,6 +211,31 @@ function renderGhosts(ctx, ghosts, cell, overdriveMs, elapsedSec) {
     const gx = (ghost.x + 0.5) * cell;
     const gy = (ghost.y + 0.5) * cell;
     const radius = Math.max(4, cell * 0.34);
+
+    if (ghost.mode === 'returning') {
+      ctx.strokeStyle = 'rgba(226, 232, 240, 0.35)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(gx, gy, radius * 0.9, 0, Math.PI * 2);
+      ctx.stroke();
+
+      const eyeOffsetX = ghost.dir ? ghost.dir.dx * radius * 0.25 : 0;
+      const eyeOffsetY = ghost.dir ? ghost.dir.dy * radius * 0.25 : 0;
+      const eyeSpread = radius * 0.32;
+      const eyeRadius = Math.max(1.8, radius * 0.18);
+
+      ctx.fillStyle = COLORS.TEXT;
+      ctx.beginPath();
+      ctx.arc(gx - eyeSpread + eyeOffsetX, gy - radius * 0.1 + eyeOffsetY, eyeRadius, 0, Math.PI * 2);
+      ctx.arc(gx + eyeSpread + eyeOffsetX, gy - radius * 0.1 + eyeOffsetY, eyeRadius, 0, Math.PI * 2);
+      ctx.fill();
+      continue;
+    }
+
+    ctx.save();
+    if (ghost.mode === 'cooldown') {
+      ctx.globalAlpha = 0.6;
+    }
 
     if (ghost.vulnerable) {
       const jitterX = isWarning ? Math.sin(elapsedSec * 45 + ghost.y) * cell * 0.04 : 0;
@@ -243,6 +263,7 @@ function renderGhosts(ctx, ghosts, cell, overdriveMs, elapsedSec) {
     ctx.arc(gx - eyeSpread + eyeOffsetX, gy - radius * 0.1 + eyeOffsetY, eyeRadius, 0, Math.PI * 2);
     ctx.arc(gx + eyeSpread + eyeOffsetX, gy - radius * 0.1 + eyeOffsetY, eyeRadius, 0, Math.PI * 2);
     ctx.fill();
+    ctx.restore();
   }
 }
 

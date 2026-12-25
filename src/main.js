@@ -2,7 +2,7 @@ import { GRID, SCORING, TIMINGS } from './config.js';
 import { createGhostGang } from './entities/ghost.js';
 import { createHero } from './entities/hero.js';
 import { createInput } from './input.js';
-import { createMaze, PILL } from './maze.js';
+import { createMaze, normalizeOddSize, PILL } from './maze.js';
 import { createRenderer } from './renderer.js';
 import { clearHighScore, loadHighScore, saveHighScore } from './storage.js';
 
@@ -22,6 +22,8 @@ const prefsUi = {
   openBtn: document.getElementById('btn-prefs'),
   modal: document.getElementById('prefs-modal'),
   gridSelect: document.getElementById('pref-grid-size'),
+  gridCustomRow: document.getElementById('pref-grid-custom-row'),
+  gridCustomInput: document.getElementById('pref-grid-custom'),
   livesSelect: document.getElementById('pref-starting-lives'),
   clearBtn: document.getElementById('btn-clear-high-score'),
   status: document.getElementById('prefs-status'),
@@ -181,6 +183,8 @@ function restartGame() {
 
 function handleGhostCollisions() {
   for (const ghost of state.ghosts) {
+    if (ghost.mode !== 'active') continue;
+
     const dx = Math.abs(state.hero.x - ghost.x);
     const dy = Math.abs(state.hero.y - ghost.y);
     const wx = Math.min(dx, state.maze.cols - dx);
@@ -191,7 +195,7 @@ function handleGhostCollisions() {
       const idx = Math.min(state.ghostComboIndex, SCORING.GHOST_COMBO.length - 1);
       addScore(SCORING.GHOST_COMBO[idx]);
       state.ghostComboIndex += 1;
-      ghost.respawn(state.maze.ghostHub);
+      ghost.sendHome();
     } else {
       state.lives = Math.max(0, state.lives - 1);
       if (state.lives === 0) {
@@ -338,14 +342,38 @@ function tick(timestamp) {
   window.requestAnimationFrame(tick);
 }
 
+function syncCustomGridVisibility(isCustom) {
+  if (prefsUi.gridCustomRow) {
+    prefsUi.gridCustomRow.hidden = !isCustom;
+  }
+}
+
 function openPrefsModal() {
   if (!prefsUi.modal) return;
   wasPausedBeforePrefs = state.paused;
   if (!state.gameOver) state.paused = true;
-  if (prefsUi.gridSelect) prefsUi.gridSelect.value = String(prefs.gridSize);
+  const isPreset = GRID.PRESETS.includes(prefs.gridSize);
+  if (prefsUi.gridSelect) {
+    prefsUi.gridSelect.value = isPreset ? String(prefs.gridSize) : 'custom';
+  }
+  if (prefsUi.gridCustomInput) {
+    prefsUi.gridCustomInput.value = String(prefs.gridSize);
+  }
+  syncCustomGridVisibility(!isPreset);
   if (prefsUi.livesSelect) prefsUi.livesSelect.value = String(prefs.startingLives);
   if (prefsUi.status) prefsUi.status.textContent = '';
   prefsUi.modal.hidden = false;
+}
+
+function onGridSelectChange() {
+  const isCustom = prefsUi.gridSelect?.value === 'custom';
+  syncCustomGridVisibility(isCustom);
+  if (isCustom && prefsUi.gridCustomInput) {
+    if (!prefsUi.gridCustomInput.value) {
+      prefsUi.gridCustomInput.value = String(prefs.gridSize);
+    }
+    prefsUi.gridCustomInput.focus();
+  }
 }
 
 function closePrefsModal() {
@@ -355,11 +383,17 @@ function closePrefsModal() {
 }
 
 function applyPrefs() {
-  const chosenGrid = Number(prefsUi.gridSelect?.value);
-  const chosenLives = Number(prefsUi.livesSelect?.value);
-  if (GRID.PRESETS.includes(chosenGrid)) {
-    prefs.gridSize = chosenGrid;
+  if (prefsUi.gridSelect?.value === 'custom') {
+    const rawText = prefsUi.gridCustomInput?.value?.trim() ?? '';
+    const rawCustom = rawText !== '' ? Number(rawText) : NaN;
+    prefs.gridSize = normalizeOddSize(rawCustom, prefs.gridSize);
+  } else {
+    const chosenGrid = Number(prefsUi.gridSelect?.value);
+    if (GRID.PRESETS.includes(chosenGrid)) {
+      prefs.gridSize = chosenGrid;
+    }
   }
+  const chosenLives = Number(prefsUi.livesSelect?.value);
   if (
     Number.isInteger(chosenLives) &&
     chosenLives >= SCORING.MIN_LIVES &&
@@ -423,6 +457,7 @@ function init() {
   window.addEventListener('keydown', onGlobalKeyDown);
   canvas.addEventListener('click', onCanvasTap);
   prefsUi.openBtn?.addEventListener('click', openPrefsModal);
+  prefsUi.gridSelect?.addEventListener('change', onGridSelectChange);
   prefsUi.cancelBtn?.addEventListener('click', closePrefsModal);
   prefsUi.applyBtn?.addEventListener('click', applyPrefs);
   prefsUi.clearBtn?.addEventListener('click', onClearHighScore);

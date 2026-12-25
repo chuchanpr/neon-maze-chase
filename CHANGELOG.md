@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.0.4] - 2026-12-25
+
+### Added
+- **Staggered Ghost Release:** Ghosts now release from the hub every `3s` in order `Red (Cipher) > Orange (Glitch) > Green (Proxy) > Purple (Vector)`, with `Cipher` active immediately.
+- **Consumed Ghost Return & Cool-Off:** Consumed vulnerable ghosts return to their hub spawn via shortest-path BFS at `0.5×` speed (rendered as floating eyes, non-colliding), then wait `3s` in cool-off before re-entering chase.
+- **Hero Wedge Mouth & Chomping Animation:** Pulse now renders with a directional wedge mouth that chomps smoothly while moving and stays slightly open when idle.
+- **Custom Grid Size in Preferences:** Added a `Custom...` option in Preferences revealing a numeric input (`15–35`, normalized to odd square sizes).
+
+### Changed
+- **Default Starting Lives:** Changed default starting lives from `3` to `2`.
+
 ## [1.0.2] - 2026-12-25
 
 ### Added
