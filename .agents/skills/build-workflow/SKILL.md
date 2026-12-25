@@ -10,6 +10,7 @@ Execute every phase and feature strictly in this order using an isolated **Git w
 ## 1. Build (in Git Worktree)
 
 - Create a dedicated worktree and feature branch from `main` (e.g., `git worktree add -b feat/<slug> .worktrees/<slug> main`).
+- When running `git` commands from the main repo root instead of opening `.worktrees/<slug>` as the workspace, use `git -C .worktrees/<slug> <subcommand>` rather than chaining `cd .worktrees/<slug>; git ...` so command prefixes stay allowlist-friendly.
 - Implement strictly per the locked plan in `plan/` and the Build Guidelines in `AGENTS.md`:
   - Simplest working solution; no speculative abstractions.
   - Minimal inline comments (strictly under 2 lines, nothing obvious).
@@ -31,9 +32,9 @@ Execute every phase and feature strictly in this order using an isolated **Git w
 
 ## 4. Commit + PR
 
-- Commit changes on the feature branch and push to `origin`.
+- Commit changes on the feature branch and push to `origin` (using `git -C .worktrees/<slug>` if running from the main repo root).
 - **Never** open a PR with an empty body or rely on `gh pr create --fill` alone without a structured description.
-- Open a PR against `main` using `gh pr create --title "..." --body-file <path>` (or explicit `--body "..."`) with the required PR format:
+- Open a PR against `main` directly from the repo root using `gh pr create --head <branch> --base main --title "..." --body-file <path>` (or explicit `--body "..."`) without prepending `cd`, using the required PR format:
 
 ```markdown
 ## What
@@ -49,7 +50,7 @@ Implementation approach.
 (Required for bug fixes) Command output, test/repro evidence, or browser verification proving the bug is resolved.
 ```
 
-- Immediately verify the created PR body with `gh pr view <num> --json body`, confirming `## What`, `## Why`, and `## How` are present and non-empty (plus `## Proof of Fix` when the PR addresses a bug, e.g., `fix:` title or `fix/` / `bugfix/` branch). If anything is missing, fix it with `gh pr edit` before requesting Copilot review.
+- Immediately verify the created PR body from the repo root with `gh pr view <num> --json body`, confirming `## What`, `## Why`, and `## How` are present and non-empty (plus `## Proof of Fix` when the PR addresses a bug, e.g., `fix:` title or `fix/` / `bugfix/` branch). If anything is missing, fix it with `gh pr edit <num>` before requesting Copilot review.
 
 ## 5. Copilot Review
 
