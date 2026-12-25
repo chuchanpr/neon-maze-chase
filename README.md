@@ -32,6 +32,6 @@ Then open `http://127.0.0.1:8080/` in your browser.
 - `styles/main.css` — Responsive neon HUD and Canvas stage layout
 - `src/` — Game loop, maze, input, renderer, cookie storage, and entity modules
 - `docs/` — Architecture notes, phase design docs, and CI/release rationale
-- `.github/workflows/` — Automated lint, secret scanning, and SemVer release workflows
+- `.github/workflows/` — Automated lint, secret scanning, SemVer release, and release-gated GitHub Pages deployment workflows
 - `VERSION` & `CHANGELOG.md` — Semantic versioning and release history
 - `CONTRIBUTING.md` — Fork-and-PR workflow, lint expectations, and branch policy

@@ -34,6 +34,7 @@ Execute every phase and feature strictly in this order using an isolated **Git w
 
 ## 4. Commit + PR
 
+- If the locked plan specifies `Release Required: Yes` (or the PR should publish a new release and deploy to GitHub Pages), bump `VERSION` (SemVer `X.Y.Z`) and add a matching `## [X.Y.Z]` section in `CHANGELOG.md` before opening the PR. GitHub Pages deploys from `.github/workflows/release.yml` only when a PR merged to `main` creates a new version tag.
 - Commit changes on the feature branch and push to `origin` (using `git -C .worktrees/<slug>` if running from the main repo root).
 - **Never** open a PR with an empty body or rely on `gh pr create --fill` alone without a structured description.
 - Open a PR against `main` directly from the repo root using `gh pr create --head <branch> --base main --title "..." --body-file <path>` (or explicit `--body "..."`) without prepending `cd`, using the required PR format:

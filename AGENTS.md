@@ -7,10 +7,11 @@ Repository engineering workflow and standards for `f:\Pacman\`.
 Execute before implementing any new feature, phase, or architectural change:
 
 1. **Explore & Prove:** Audit `AGENTS.md`, then research feasibility, hosting/runtime constraints, and technical approach first; bring concrete evidence before locking any spec or design.
-2. **Grill with Questions:** Ask the user clarifying questions on all open requirements; never build a plan on assumptions or choose user preferences silently.
+2. **Grill with Questions:** Ask the user clarifying questions on all open requirements, including whether a new SemVer release (`VERSION` + `CHANGELOG.md` bump and GitHub Pages deployment) is required; never build a plan on assumptions or choose user preferences silently.
 3. **Lock & Save Plan:**
    - Decide target code and plan directories.
    - Save the locked spec/plan to `plan/` using versioned naming: `plan_v001.md` (`001` = `0.0.1`).
+   - Record `Release Required: Yes` or `Release Required: No` explicitly in the plan so the build workflow knows whether to bump `VERSION` and `CHANGELOG.md`.
    - **Versioning:** Bump the lower digit (`v002`, `v003`, ...) for minor features/updates; bump the higher digit (`v100`) for the first launch and GitHub commit.
    - **Parked Improvements:** If the plan implements any item from `docs/parked_improvements.md`, explicitly note the item(s) in the plan.
 
@@ -22,6 +23,7 @@ Execute every phase and feature strictly in this order using an isolated **Git w
 2. **Review** — Audit all changed files against `AGENTS.md` for compliance, simplification, reusability, edge-case/runtime bugs, and security issues (XSS, unsafe DOM injection, cookie flags, CSP).
 3. **Pre-PR Browser Smoke Test** — Serve over a local HTTP server and verify in a live browser with zero console/runtime errors. Capture screenshots of at least the default Light Mode and Dark Mode states and attach/reference them in the PR before merge.
 4. **Commit + PR** — Commit and open a PR against `main` using the required PR format:
+   - Bump `VERSION` (SemVer `X.Y.Z`) and add a matching `## [X.Y.Z]` section in `CHANGELOG.md` whenever the PR should trigger a new GitHub Release and GitHub Pages deployment upon merge.
    - **Never** open a PR with an empty body or rely on `gh pr create --fill` alone.
    - Always pass `--body-file` (or explicit `--body`) containing `## What`, `## Why`, `## How`, and (for bug fixes) `## Proof of Fix`:
      - **What:** Summary of changes.
