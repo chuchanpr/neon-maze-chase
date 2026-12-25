@@ -1,4 +1,5 @@
 import { COLORS, GRID, SCORING, TIMINGS } from './config.js';
+import { createGhostGang } from './entities/ghost.js';
 import { createHero } from './entities/hero.js';
 import { createInput } from './input.js';
 import { createMaze, PILL, TILE } from './maze.js';
@@ -16,17 +17,22 @@ const hud = {
 
 const initialMaze = createMaze(1);
 
+const COLLISION_RADIUS_TILES = 0.6;
+
 const state = {
   score: 0,
   highScore: 0,
   level: 1,
   lives: SCORING.INITIAL_LIVES,
   paused: false,
+  gameOver: false,
   overdriveMs: 0,
+  ghostComboIndex: 0,
   elapsedSec: 0,
   boardPx: GRID.LOGICAL_SIZE,
   maze: initialMaze,
   hero: createHero(initialMaze.heroSpawn),
+  ghosts: createGhostGang(initialMaze.ghostHub),
   input: null,
 };
 
@@ -146,15 +152,53 @@ function renderHero(cell, elapsedSec) {
   }
 }
 
-function renderPausedOverlay(size) {
+function renderGhosts(cell, elapsedSec) {
+  const isWarning = state.overdriveMs > 0 && state.overdriveMs <= TIMINGS.POWER_PILL_WARNING_MS;
+  const flickerAlt = isWarning && Math.floor(elapsedSec * 12) % 2 === 1;
+
+  for (const ghost of state.ghosts) {
+    const gx = (ghost.x + 0.5) * cell;
+    const gy = (ghost.y + 0.5) * cell;
+    const radius = Math.max(4, cell * 0.34);
+
+    if (ghost.vulnerable) {
+      const jitterX = isWarning ? (Math.sin(elapsedSec * 45 + ghost.y) * cell * 0.04) : 0;
+      ctx.strokeStyle = flickerAlt ? COLORS.TEXT : COLORS.GHOST_VULNERABLE;
+      ctx.fillStyle = flickerAlt ? 'rgba(226, 232, 240, 0.25)' : 'rgba(56, 189, 248, 0.22)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(gx + jitterX, gy, radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = ghost.color;
+      ctx.beginPath();
+      ctx.arc(gx, gy, radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    const eyeOffsetX = ghost.dir ? ghost.dir.dx * radius * 0.25 : 0;
+    const eyeOffsetY = ghost.dir ? ghost.dir.dy * radius * 0.25 : 0;
+    const eyeSpread = radius * 0.32;
+    const eyeRadius = Math.max(1.5, radius * 0.16);
+
+    ctx.fillStyle = COLORS.BG;
+    ctx.beginPath();
+    ctx.arc(gx - eyeSpread + eyeOffsetX, gy - radius * 0.1 + eyeOffsetY, eyeRadius, 0, Math.PI * 2);
+    ctx.arc(gx + eyeSpread + eyeOffsetX, gy - radius * 0.1 + eyeOffsetY, eyeRadius, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function renderOverlay(size, label, color) {
   ctx.fillStyle = 'rgba(7, 9, 19, 0.72)';
   ctx.fillRect(0, 0, size, size);
 
-  ctx.fillStyle = COLORS.HERO;
+  ctx.fillStyle = color;
   ctx.font = `700 ${Math.max(18, Math.round(size * 0.055))}px ui-monospace, monospace`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('PAUSED', size / 2, size / 2);
+  ctx.fillText(label, size / 2, size / 2);
 }
 
 function render(elapsedSec) {
@@ -183,17 +227,64 @@ function render(elapsedSec) {
   renderMaze(cell);
   renderPills(cell, elapsedSec);
   renderHero(cell, elapsedSec);
+  renderGhosts(cell, elapsedSec);
 
-  if (state.paused) {
-    renderPausedOverlay(size);
+  if (state.gameOver) {
+    renderOverlay(size, 'GAME OVER', COLORS.GHOST_CIPHER);
+  } else if (state.paused) {
+    renderOverlay(size, 'PAUSED', COLORS.HERO);
+  }
+}
+
+function addScore(delta) {
+  if (delta <= 0) return;
+  state.score += delta;
+  if (state.score > state.highScore) {
+    state.highScore = state.score;
+  }
+}
+
+function resetPositions() {
+  state.overdriveMs = 0;
+  state.ghostComboIndex = 0;
+  state.hero.reset(state.maze.heroSpawn);
+  for (const ghost of state.ghosts) {
+    ghost.respawn(state.maze.ghostHub);
+  }
+}
+
+function handleGhostCollisions() {
+  for (const ghost of state.ghosts) {
+    const dist = Math.hypot(state.hero.x - ghost.x, state.hero.y - ghost.y);
+    if (dist >= COLLISION_RADIUS_TILES) continue;
+
+    if (ghost.vulnerable) {
+      const idx = Math.min(state.ghostComboIndex, SCORING.GHOST_COMBO.length - 1);
+      addScore(SCORING.GHOST_COMBO[idx]);
+      state.ghostComboIndex += 1;
+      ghost.respawn(state.maze.ghostHub);
+    } else {
+      state.lives = Math.max(0, state.lives - 1);
+      if (state.lives === 0) {
+        state.gameOver = true;
+      }
+      resetPositions();
+      break;
+    }
   }
 }
 
 function update(dt) {
-  if (state.paused) return;
+  if (state.paused || state.gameOver) return;
 
   if (state.overdriveMs > 0) {
     state.overdriveMs = Math.max(0, state.overdriveMs - dt * 1000);
+    if (state.overdriveMs === 0) {
+      state.ghostComboIndex = 0;
+      for (const ghost of state.ghosts) {
+        ghost.setVulnerable(false);
+      }
+    }
   }
 
   const bufferedDir = state.input?.getBufferedDirection() ?? null;
@@ -203,14 +294,22 @@ function update(dt) {
     state.input?.clearBuffer();
   }
   if (result.scoreDelta > 0) {
-    state.score += result.scoreDelta;
-    if (state.score > state.highScore) {
-      state.highScore = state.score;
-    }
+    addScore(result.scoreDelta);
   }
   if (result.activatedOverdrive) {
     state.overdriveMs = TIMINGS.POWER_PILL_DURATION_MS;
+    state.ghostComboIndex = 0;
+    for (const ghost of state.ghosts) {
+      ghost.setVulnerable(true);
+    }
   }
+
+  const cipher = state.ghosts[0];
+  for (const ghost of state.ghosts) {
+    ghost.update(dt, state.maze, state.hero, cipher);
+  }
+
+  handleGhostCollisions();
 }
 
 let lastTimestamp = null;
