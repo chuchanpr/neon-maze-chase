@@ -17,10 +17,11 @@ Thank you for contributing! Neon Maze Chase uses a **zero-build static stack** (
    - `styles/**/*.css` must pass Stylelint (`.stylelintrc.json`).
    - No secrets or credentials (checked by Gitleaks).
    - If bumping `VERSION`, update `CHANGELOG.md` with a matching `## [X.Y.Z]` section.
+   - PR descriptions must pass the `pr-description` CI check (`## What`, `## Why`, `## How`, plus `## Proof of Fix` for bug fixes).
 
 ## Pull Request Format
 
-Use the following structure in your PR description:
+Use the following structure in your PR description (pre-populated by `.github/PULL_REQUEST_TEMPLATE.md` and enforced by CI):
 
 ```markdown
 ## What

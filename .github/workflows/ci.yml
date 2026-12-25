@@ -68,3 +68,58 @@ jobs:
           else
             echo "VERSION unchanged; skipping release-check."
           fi
+
+  pr-description:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate PR description
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_HEAD_REF: ${{ github.head_ref }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+          import sys
+
+          body = os.environ.get("PR_BODY", "").replace("\r\n", "\n")
+          title = os.environ.get("PR_TITLE", "").strip()
+          head_ref = os.environ.get("PR_HEAD_REF", "").strip()
+
+          cleaned = re.sub(r"<!--.*?-->", "", body, flags=re.DOTALL)
+          if not cleaned.strip():
+              print("::error::Pull request description is empty. Include ## What, ## Why, and ## How sections.")
+              sys.exit(1)
+
+          matches = list(re.finditer(r"^##[ \t]+(.+?)[ \t]*$", cleaned, flags=re.MULTILINE))
+          sections = {}
+          for i, match in enumerate(matches):
+              heading = match.group(1).strip().lower()
+              start = match.end()
+              end = matches[i + 1].start() if i + 1 < len(matches) else len(cleaned)
+              sections[heading] = cleaned[start:end].strip()
+
+          required = ["What", "Why", "How"]
+          is_bugfix = bool(
+              re.match(r"^fix(\(.*\))?:", title, re.IGNORECASE)
+              or re.match(r"^(fix|bugfix)/", head_ref, re.IGNORECASE)
+          )
+          if is_bugfix:
+              required.append("Proof of Fix")
+
+          failed = False
+          for name in required:
+              key = name.lower()
+              if key not in sections:
+                  print(f"::error::Missing required section: ## {name}")
+                  failed = True
+              elif not sections[key]:
+                  print(f"::error::Section '## {name}' is empty (template comments alone do not count).")
+                  failed = True
+
+          if failed:
+              sys.exit(1)
+          print("PR description validated successfully.")
+          PY
