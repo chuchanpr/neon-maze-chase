@@ -17,6 +17,7 @@ Follow these three steps strictly before writing implementation code for any fea
 ## 2. Grill with Questions
 
 - Ask the user clarifying questions on all open requirements, edge cases, UX details, and tradeoffs.
+- Always ask whether a new SemVer release (`VERSION` + `CHANGELOG.md` bump and GitHub Pages deployment) is required for this work.
 - Never build a plan on assumptions or choose user preferences silently.
 - Present concrete options with a recommended default when helpful, and wait for user confirmation before locking the spec.
 
@@ -27,5 +28,5 @@ Follow these three steps strictly before writing implementation code for any fea
 - **Versioning:**
   - Bump the lower digit (`v002`, `v003`, ...) for minor features, phases, or updates.
   - Bump the higher digit (`v100`) for the first launch and GitHub commit.
-- Include a top-level status line in the plan file (e.g., `Status: Locked — Ready for Build`) so the build workflow can update and archive it upon completion.
+- Include a top-level status line (`Status: Locked — Ready for Build`) and an explicit release decision (`Release Required: Yes` or `Release Required: No`) in the plan file so the build workflow knows whether to bump `VERSION` and `CHANGELOG.md`.
 - If the plan implements any item from `docs/parked_improvements.md`, explicitly note the parked improvement item(s) in the plan.

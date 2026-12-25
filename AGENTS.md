@@ -7,10 +7,11 @@ Repository engineering workflow and standards for `f:\Pacman\`.
 Execute before implementing any new feature, phase, or architectural change:
 
 1. **Explore & Prove:** Audit `AGENTS.md`, then research feasibility, hosting/runtime constraints, and technical approach first; bring concrete evidence before locking any spec or design.
-2. **Grill with Questions:** Ask the user clarifying questions on all open requirements; never build a plan on assumptions or choose user preferences silently.
+2. **Grill with Questions:** Ask the user clarifying questions on all open requirements, including whether a new SemVer release (`VERSION` + `CHANGELOG.md` bump and GitHub Pages deployment) is required; never build a plan on assumptions or choose user preferences silently.
 3. **Lock & Save Plan:**
    - Decide target code and plan directories.
    - Save the locked spec/plan to `plan/` using versioned naming: `plan_v001.md` (`001` = `0.0.1`).
+   - Record `Release Required: Yes` or `Release Required: No` explicitly in the plan so the build workflow knows whether to bump `VERSION` and `CHANGELOG.md`.
    - **Versioning:** Bump the lower digit (`v002`, `v003`, ...) for minor features/updates; bump the higher digit (`v100`) for the first launch and GitHub commit.
    - **Parked Improvements:** If the plan implements any item from `docs/parked_improvements.md`, explicitly note the item(s) in the plan.
 
