@@ -25,13 +25,18 @@ Execute every phase and feature strictly in this order using an isolated **Git w
    - **Why:** Problem or goal addressed.
    - **How:** Implementation approach.
    - **Proof of Fix (required for bug fixes):** Command output, test/repro evidence, or browser verification proving the bug is resolved.
-5. **Copilot Review** — Wait for/request Copilot PR review and address all findings. (If a regression is found during any review or smoke test, revert the commit and fix cleanly rather than stacking fix commits.)
+5. **Copilot Review** — Wait for/request Copilot PR review and address all findings:
+   - Assess every review comment/finding before acting (real issue, regression, security bug, or spec violation).
+   - Ask the user's preference if a finding would alter game behavior or the locked plan.
+   - Explore the codebase to find the simplest path if a fix is needed, or revert and fix cleanly on regression.
+   - Always reply to every review comment (explaining the fix or why no change was made) and resolve all inline review threads.
 6. **Post-Copilot Browser Smoke Test** — Re-run the live browser smoke test after Copilot review is clean.
 7. **Merge** — Merge the PR into `main`.
 8. **Clean Up** — After merge:
    - Update the plan's status line (e.g., `Status: Built PR #<number> merged to main`).
    - Archive the completed plan into `plan/archive/`.
    - Remove the local Git worktree and delete the feature branch from both local and remote (`origin`).
+   - Sync local `main` (`git checkout main && git pull --ff-only origin main` and `git fetch --prune`).
 
 ## Build Guidelines
 

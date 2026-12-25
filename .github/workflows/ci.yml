@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install ephemeral linters
+        run: npm install --no-save eslint html-validate stylelint stylelint-config-standard
+
+      - name: Lint JavaScript
+        run: npx eslint "src/**/*.js"
+
+      - name: Validate HTML
+        run: npx html-validate index.html
+
+      - name: Lint CSS
+        run: npx stylelint "styles/**/*.css"
+
+  secret-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  release-check:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Validate VERSION and CHANGELOG.md when VERSION changes
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if git diff --name-only "origin/$BASE_REF...HEAD" -- VERSION | grep -q '^VERSION$'; then
+            VERSION=$(tr -d '[:space:]' < VERSION)
+            if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::VERSION '$VERSION' is not valid SemVer (X.Y.Z)."
+              exit 1
+            fi
+            if ! grep -qE "^## \[$VERSION\]" CHANGELOG.md; then
+              echo "::error::CHANGELOG.md is missing a '## [$VERSION]' section."
+              exit 1
+            fi
+            echo "Validated VERSION=$VERSION and matching CHANGELOG.md entry."
+          else
+            echo "VERSION unchanged; skipping release-check."
+          fi
