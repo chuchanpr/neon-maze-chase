@@ -21,7 +21,7 @@ const KEY_TO_DIR = Object.freeze({
 
 const SWIPE_THRESHOLD_PX = 24;
 
-export function createInput(target, { onTogglePause } = {}) {
+export function createInput(target, { onTogglePause, isBlocked } = {}) {
   let bufferedDir = null;
   let activeTouchId = null;
   let touchStartX = 0;
@@ -29,6 +29,7 @@ export function createInput(target, { onTogglePause } = {}) {
 
   function onKeyDown(event) {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (typeof isBlocked === 'function' && isBlocked()) return;
 
     if (event.key === 'p' || event.key === 'P' || event.key === ' ') {
       if (event.key === ' ') event.preventDefault();

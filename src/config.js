@@ -2,16 +2,27 @@ export const GRID = Object.freeze({
   COLS: 21,
   ROWS: 21,
   LOGICAL_SIZE: 630,
+  PRESETS: Object.freeze([15, 21, 25]),
 });
 
 export const SPEEDS = Object.freeze({
   HERO_TILES_PER_SEC: 6.0,
   GHOST_TILES_PER_SEC: 5.6,
+  GHOST_LEVEL_STEP: 0.15,
+  GHOST_MAX_BONUS: 1.2,
 });
 
 export const TIMINGS = Object.freeze({
   POWER_PILL_DURATION_MS: 8000,
+  POWER_PILL_LEVEL_STEP_MS: 350,
+  MIN_POWER_PILL_DURATION_MS: 4500,
   POWER_PILL_WARNING_MS: 2000,
+  SPECIAL_PILL_DURATION_MS: 10000,
+  SPECIAL_PILL_WARNING_MS: 2000,
+  STAR_SPAWN_MIN_MS: 12000,
+  STAR_SPAWN_MAX_MS: 22000,
+  LIFE_SPAWN_MIN_MS: 6000,
+  LIFE_SPAWN_MAX_MS: 18000,
   MAX_DT_SEC: 0.05,
 });
 
@@ -19,8 +30,12 @@ export const SCORING = Object.freeze({
   STANDARD_PILL: 10,
   POWER_PILL: 50,
   BONUS_PILL: 150,
+  STAR_PILL: 300,
   GHOST_COMBO: Object.freeze([200, 400, 800, 1600]),
   INITIAL_LIVES: 3,
+  MIN_LIVES: 1,
+  MAX_START_LIVES: 5,
+  MAX_LIVES: 9,
 });
 
 export const COLORS = Object.freeze({
@@ -37,7 +52,17 @@ export const COLORS = Object.freeze({
   PILL_STANDARD: '#cbd5e1',
   PILL_POWER: '#00f0ff',
   PILL_BONUS: '#fbbf24',
+  PILL_STAR: '#f472b6',
+  PILL_LIFE: '#4ade80',
+  WARP_PORTAL: '#a78bfa',
   TEXT: '#e2e8f0',
+  LEVEL_THEMES: Object.freeze([
+    Object.freeze({ wallStroke: '#00f0ff', wallGlow: 'rgba(0, 240, 255, 0.25)' }),
+    Object.freeze({ wallStroke: '#38bdf8', wallGlow: 'rgba(56, 189, 248, 0.24)' }),
+    Object.freeze({ wallStroke: '#a78bfa', wallGlow: 'rgba(167, 139, 250, 0.24)' }),
+    Object.freeze({ wallStroke: '#f472b6', wallGlow: 'rgba(244, 114, 182, 0.22)' }),
+    Object.freeze({ wallStroke: '#34d399', wallGlow: 'rgba(52, 211, 153, 0.22)' }),
+  ]),
 });
 
 export const STORAGE = Object.freeze({

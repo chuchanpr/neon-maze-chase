@@ -2,9 +2,9 @@ import { GRID, SCORING, TIMINGS } from './config.js';
 import { createGhostGang } from './entities/ghost.js';
 import { createHero } from './entities/hero.js';
 import { createInput } from './input.js';
-import { createMaze } from './maze.js';
+import { createMaze, PILL } from './maze.js';
 import { createRenderer } from './renderer.js';
-import { loadHighScore, saveHighScore } from './storage.js';
+import { clearHighScore, loadHighScore, saveHighScore } from './storage.js';
 
 const canvas = document.getElementById('game-canvas');
 const ctx = canvas?.getContext('2d') ?? null;
@@ -18,28 +18,94 @@ const hud = {
   overdriveFill: document.getElementById('overdrive-fill'),
 };
 
-const initialMaze = createMaze(1);
+const prefsUi = {
+  openBtn: document.getElementById('btn-prefs'),
+  modal: document.getElementById('prefs-modal'),
+  gridSelect: document.getElementById('pref-grid-size'),
+  livesSelect: document.getElementById('pref-starting-lives'),
+  clearBtn: document.getElementById('btn-clear-high-score'),
+  status: document.getElementById('prefs-status'),
+  cancelBtn: document.getElementById('btn-prefs-cancel'),
+  applyBtn: document.getElementById('btn-prefs-apply'),
+};
+
+const prefs = {
+  gridSize: GRID.COLS,
+  startingLives: SCORING.INITIAL_LIVES,
+};
+
+function randomRangeMs(minMs, maxMs) {
+  return minMs + Math.random() * (maxMs - minMs);
+}
+
+function getOverdriveDurationMs(level) {
+  return Math.max(
+    TIMINGS.MIN_POWER_PILL_DURATION_MS,
+    TIMINGS.POWER_PILL_DURATION_MS - Math.max(0, level - 1) * TIMINGS.POWER_PILL_LEVEL_STEP_MS
+  );
+}
+
+const initialMaze = createMaze(1, undefined, { cols: prefs.gridSize, rows: prefs.gridSize });
 
 const COLLISION_RADIUS_TILES = 0.6;
 const LEVEL_CLEAR_DURATION_MS = 1800;
+
+const starPill = {
+  active: false,
+  x: 0,
+  y: 0,
+  remainingMs: 0,
+  cooldownMs: randomRangeMs(TIMINGS.STAR_SPAWN_MIN_MS, TIMINGS.STAR_SPAWN_MAX_MS),
+};
+
+const lifePill = {
+  active: false,
+  x: 0,
+  y: 0,
+  remainingMs: 0,
+  cooldownMs: randomRangeMs(TIMINGS.LIFE_SPAWN_MIN_MS, TIMINGS.LIFE_SPAWN_MAX_MS),
+  spawnedThisLevel: false,
+};
 
 const state = {
   score: 0,
   highScore: loadHighScore(),
   level: 1,
-  lives: SCORING.INITIAL_LIVES,
+  lives: prefs.startingLives,
   paused: false,
   gameOver: false,
   levelClearMs: 0,
   overdriveMs: 0,
+  overdriveMaxMs: getOverdriveDurationMs(1),
   ghostComboIndex: 0,
   elapsedSec: 0,
   boardPx: GRID.LOGICAL_SIZE,
   maze: initialMaze,
   hero: createHero(initialMaze.heroSpawn),
   ghosts: createGhostGang(initialMaze.ghostHub),
+  specialPills: { starRemainingMs: 0, lifeRemainingMs: 0 },
   input: null,
 };
+
+let wasPausedBeforePrefs = false;
+
+function isPrefsOpen() {
+  return Boolean(prefsUi.modal && !prefsUi.modal.hidden);
+}
+
+function resetSpecialPillsForLevel() {
+  starPill.active = false;
+  starPill.remainingMs = 0;
+  starPill.cooldownMs = randomRangeMs(TIMINGS.STAR_SPAWN_MIN_MS, TIMINGS.STAR_SPAWN_MAX_MS);
+
+  lifePill.active = false;
+  lifePill.remainingMs = 0;
+  lifePill.cooldownMs = randomRangeMs(TIMINGS.LIFE_SPAWN_MIN_MS, TIMINGS.LIFE_SPAWN_MAX_MS);
+  lifePill.spawnedThisLevel = false;
+
+  state.specialPills.starRemainingMs = 0;
+  state.specialPills.lifeRemainingMs = 0;
+}
 
 function syncCanvasSize() {
   if (!canvas || !ctx) return;
@@ -64,7 +130,8 @@ function updateHud() {
   if (hud.lives) hud.lives.textContent = String(state.lives);
 
   if (hud.overdriveFill) {
-    const ratio = Math.max(0, Math.min(1, state.overdriveMs / TIMINGS.POWER_PILL_DURATION_MS));
+    const maxMs = Math.max(1, state.overdriveMaxMs);
+    const ratio = Math.max(0, Math.min(1, state.overdriveMs / maxMs));
     hud.overdriveFill.style.width = `${(ratio * 100).toFixed(1)}%`;
     const isWarning = state.overdriveMs > 0 && state.overdriveMs <= TIMINGS.POWER_PILL_WARNING_MS;
     const flickerOff = isWarning && Math.floor(state.elapsedSec * 10) % 2 === 1;
@@ -91,27 +158,34 @@ function resetPositions() {
 
 function advanceLevel() {
   state.level += 1;
-  state.maze = createMaze(state.level);
+  state.overdriveMaxMs = getOverdriveDurationMs(state.level);
+  state.maze = createMaze(state.level, undefined, { cols: prefs.gridSize, rows: prefs.gridSize });
   state.input?.clearBuffer();
+  resetSpecialPillsForLevel();
   resetPositions();
 }
 
 function restartGame() {
   state.score = 0;
   state.level = 1;
-  state.lives = SCORING.INITIAL_LIVES;
+  state.lives = prefs.startingLives;
   state.paused = false;
   state.gameOver = false;
   state.levelClearMs = 0;
-  state.maze = createMaze(1);
+  state.overdriveMaxMs = getOverdriveDurationMs(1);
+  state.maze = createMaze(1, undefined, { cols: prefs.gridSize, rows: prefs.gridSize });
   state.input?.clearBuffer();
+  resetSpecialPillsForLevel();
   resetPositions();
 }
 
 function handleGhostCollisions() {
   for (const ghost of state.ghosts) {
-    const dist = Math.hypot(state.hero.x - ghost.x, state.hero.y - ghost.y);
-    if (dist >= COLLISION_RADIUS_TILES) continue;
+    const dx = Math.abs(state.hero.x - ghost.x);
+    const dy = Math.abs(state.hero.y - ghost.y);
+    const wx = Math.min(dx, state.maze.cols - dx);
+    const wy = Math.min(dy, state.maze.rows - dy);
+    if (Math.hypot(wx, wy) >= COLLISION_RADIUS_TILES) continue;
 
     if (ghost.vulnerable) {
       const idx = Math.min(state.ghostComboIndex, SCORING.GHOST_COMBO.length - 1);
@@ -129,11 +203,58 @@ function handleGhostCollisions() {
   }
 }
 
+function updateSpecialPills(dtMs) {
+  if (starPill.active) {
+    starPill.remainingMs = Math.max(0, starPill.remainingMs - dtMs);
+    if (starPill.remainingMs === 0) {
+      state.maze.clearPillAt(starPill.x, starPill.y, PILL.STAR);
+      starPill.active = false;
+      starPill.cooldownMs = randomRangeMs(TIMINGS.STAR_SPAWN_MIN_MS, TIMINGS.STAR_SPAWN_MAX_MS);
+    }
+  } else {
+    starPill.cooldownMs = Math.max(0, starPill.cooldownMs - dtMs);
+    if (starPill.cooldownMs === 0) {
+      const pos = state.maze.placeSpecialPill(PILL.STAR);
+      if (pos) {
+        starPill.active = true;
+        starPill.x = pos.x;
+        starPill.y = pos.y;
+        starPill.remainingMs = TIMINGS.SPECIAL_PILL_DURATION_MS;
+      }
+    }
+  }
+
+  if (lifePill.active) {
+    lifePill.remainingMs = Math.max(0, lifePill.remainingMs - dtMs);
+    if (lifePill.remainingMs === 0) {
+      state.maze.clearPillAt(lifePill.x, lifePill.y, PILL.LIFE);
+      lifePill.active = false;
+    }
+  } else if (!lifePill.spawnedThisLevel) {
+    lifePill.cooldownMs = Math.max(0, lifePill.cooldownMs - dtMs);
+    if (lifePill.cooldownMs === 0) {
+      const pos = state.maze.placeSpecialPill(PILL.LIFE);
+      if (pos) {
+        lifePill.active = true;
+        lifePill.spawnedThisLevel = true;
+        lifePill.x = pos.x;
+        lifePill.y = pos.y;
+        lifePill.remainingMs = TIMINGS.SPECIAL_PILL_DURATION_MS;
+      }
+    }
+  }
+
+  state.specialPills.starRemainingMs = starPill.active ? starPill.remainingMs : 0;
+  state.specialPills.lifeRemainingMs = lifePill.active ? lifePill.remainingMs : 0;
+}
+
 function update(dt) {
   if (state.paused || state.gameOver) return;
 
+  const dtMs = dt * 1000;
+
   if (state.levelClearMs > 0) {
-    state.levelClearMs = Math.max(0, state.levelClearMs - dt * 1000);
+    state.levelClearMs = Math.max(0, state.levelClearMs - dtMs);
     if (state.levelClearMs === 0) {
       advanceLevel();
     }
@@ -141,7 +262,7 @@ function update(dt) {
   }
 
   if (state.overdriveMs > 0) {
-    state.overdriveMs = Math.max(0, state.overdriveMs - dt * 1000);
+    state.overdriveMs = Math.max(0, state.overdriveMs - dtMs);
     if (state.overdriveMs === 0) {
       state.ghostComboIndex = 0;
       for (const ghost of state.ghosts) {
@@ -149,6 +270,8 @@ function update(dt) {
       }
     }
   }
+
+  updateSpecialPills(dtMs);
 
   const bufferedDir = state.input?.getBufferedDirection() ?? null;
   const result = state.hero.update(dt, state.maze, bufferedDir);
@@ -159,8 +282,23 @@ function update(dt) {
   if (result.scoreDelta > 0) {
     addScore(result.scoreDelta);
   }
+  if (result.consumedPill === PILL.STAR) {
+    starPill.active = false;
+    starPill.remainingMs = 0;
+    starPill.cooldownMs = randomRangeMs(TIMINGS.STAR_SPAWN_MIN_MS, TIMINGS.STAR_SPAWN_MAX_MS);
+    state.specialPills.starRemainingMs = 0;
+  }
+  if (result.consumedPill === PILL.LIFE) {
+    lifePill.active = false;
+    lifePill.remainingMs = 0;
+    state.specialPills.lifeRemainingMs = 0;
+  }
+  if (result.extraLife) {
+    state.lives = Math.min(SCORING.MAX_LIVES, state.lives + 1);
+  }
   if (result.activatedOverdrive) {
-    state.overdriveMs = TIMINGS.POWER_PILL_DURATION_MS;
+    state.overdriveMaxMs = getOverdriveDurationMs(state.level);
+    state.overdriveMs = state.overdriveMaxMs;
     state.ghostComboIndex = 0;
     for (const ghost of state.ghosts) {
       ghost.setVulnerable(true);
@@ -179,7 +317,7 @@ function update(dt) {
 
   const cipher = state.ghosts[0];
   for (const ghost of state.ghosts) {
-    ghost.update(dt, state.maze, state.hero, cipher);
+    ghost.update(dt, state.maze, state.hero, cipher, state.level);
   }
 
   handleGhostCollisions();
@@ -200,8 +338,64 @@ function tick(timestamp) {
   window.requestAnimationFrame(tick);
 }
 
-function onGameOverKeyDown(event) {
-  if (!state.gameOver || event.repeat) return;
+function openPrefsModal() {
+  if (!prefsUi.modal) return;
+  wasPausedBeforePrefs = state.paused;
+  if (!state.gameOver) state.paused = true;
+  if (prefsUi.gridSelect) prefsUi.gridSelect.value = String(prefs.gridSize);
+  if (prefsUi.livesSelect) prefsUi.livesSelect.value = String(prefs.startingLives);
+  if (prefsUi.status) prefsUi.status.textContent = '';
+  prefsUi.modal.hidden = false;
+}
+
+function closePrefsModal() {
+  if (!prefsUi.modal || prefsUi.modal.hidden) return;
+  prefsUi.modal.hidden = true;
+  if (!state.gameOver) state.paused = wasPausedBeforePrefs;
+}
+
+function applyPrefs() {
+  const chosenGrid = Number(prefsUi.gridSelect?.value);
+  const chosenLives = Number(prefsUi.livesSelect?.value);
+  if (GRID.PRESETS.includes(chosenGrid)) {
+    prefs.gridSize = chosenGrid;
+  }
+  if (
+    Number.isInteger(chosenLives) &&
+    chosenLives >= SCORING.MIN_LIVES &&
+    chosenLives <= SCORING.MAX_START_LIVES
+  ) {
+    prefs.startingLives = chosenLives;
+  }
+  if (prefsUi.modal) prefsUi.modal.hidden = true;
+  restartGame();
+}
+
+function onClearHighScore() {
+  clearHighScore();
+  state.highScore = 0;
+  updateHud();
+  if (prefsUi.status) prefsUi.status.textContent = 'High score cleared';
+}
+
+function onGlobalKeyDown(event) {
+  if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+
+  if (event.key === 'Escape' && isPrefsOpen()) {
+    event.preventDefault();
+    closePrefsModal();
+    return;
+  }
+
+  if (event.key === 'o' || event.key === 'O') {
+    event.preventDefault();
+    if (isPrefsOpen()) closePrefsModal();
+    else openPrefsModal();
+    return;
+  }
+
+  if (isPrefsOpen()) return;
+  if (!state.gameOver) return;
   if (event.key === 'Enter' || event.key === ' ') {
     event.preventDefault();
     restartGame();
@@ -209,7 +403,7 @@ function onGameOverKeyDown(event) {
 }
 
 function onCanvasTap() {
-  if (state.gameOver) {
+  if (state.gameOver && !isPrefsOpen()) {
     restartGame();
   }
 }
@@ -219,14 +413,19 @@ function init() {
   syncCanvasSize();
   state.input = createInput(canvas, {
     onTogglePause: () => {
-      if (state.gameOver || state.levelClearMs > 0) return;
+      if (state.gameOver || state.levelClearMs > 0 || isPrefsOpen()) return;
       state.paused = !state.paused;
     },
+    isBlocked: isPrefsOpen,
   });
   updateHud();
   window.addEventListener('resize', syncCanvasSize);
-  window.addEventListener('keydown', onGameOverKeyDown);
+  window.addEventListener('keydown', onGlobalKeyDown);
   canvas.addEventListener('click', onCanvasTap);
+  prefsUi.openBtn?.addEventListener('click', openPrefsModal);
+  prefsUi.cancelBtn?.addEventListener('click', closePrefsModal);
+  prefsUi.applyBtn?.addEventListener('click', applyPrefs);
+  prefsUi.clearBtn?.addEventListener('click', onClearHighScore);
   window.requestAnimationFrame(tick);
 }
 

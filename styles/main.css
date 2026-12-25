@@ -38,12 +38,34 @@ body {
 .hud {
   width: var(--board-width);
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, 1fr) auto;
+  align-items: center;
   gap: 8px;
   padding: 10px 12px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 6px;
+}
+
+.hud-actions {
+  display: flex;
+  align-items: center;
+}
+
+.hud-btn {
+  padding: 6px 10px;
+  background: transparent;
+  color: var(--cyan);
+  border: 1px solid var(--cyan);
+  border-radius: 4px;
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.hud-btn:hover {
+  background: rgb(0 240 255 / 14%);
 }
 
 .hud-item {
@@ -92,4 +114,105 @@ body {
   width: 100%;
   height: 100%;
   touch-action: none;
+}
+
+.modal-backdrop[hidden] {
+  display: none;
+}
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgb(7 9 19 / 82%);
+  z-index: 10;
+}
+
+.modal-panel {
+  width: min(92vw, 360px);
+  padding: 18px;
+  background: var(--surface);
+  border: 1px solid var(--cyan);
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.modal-title {
+  margin: 0;
+  font-size: 1rem;
+  letter-spacing: 0.06em;
+  color: var(--cyan);
+}
+
+.pref-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pref-row-action {
+  gap: 8px;
+}
+
+.pref-label {
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+.pref-select {
+  padding: 8px 10px;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font: inherit;
+  font-size: 0.85rem;
+}
+
+.prefs-status {
+  min-height: 1.1em;
+  font-size: 0.75rem;
+  color: #4ade80;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.btn-primary,
+.btn-secondary,
+.btn-danger {
+  padding: 8px 12px;
+  border-radius: 4px;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn-primary {
+  background: var(--cyan);
+  color: var(--bg);
+  border: 1px solid var(--cyan);
+}
+
+.btn-secondary {
+  background: transparent;
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+
+.btn-danger {
+  align-self: flex-start;
+  background: transparent;
+  color: #ff2e63;
+  border: 1px solid #ff2e63;
 }

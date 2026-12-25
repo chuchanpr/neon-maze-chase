@@ -65,6 +65,12 @@ function manhattan(ax, ay, bx, by) {
   return Math.abs(ax - bx) + Math.abs(ay - by);
 }
 
+function wrappedManhattan(ax, ay, bx, by, cols, rows) {
+  const dx = Math.abs(ax - bx);
+  const dy = Math.abs(ay - by);
+  return Math.min(dx, cols - dx) + Math.min(dy, rows - dy);
+}
+
 function getSpawnPosition(ghostHub, offset) {
   return {
     x: Math.max(ghostHub.minX, Math.min(ghostHub.maxX, ghostHub.x + offset.dx)),
@@ -103,7 +109,7 @@ function computeTarget(def, maze, hero, cipherGhost, roamTarget) {
   return roamTarget;
 }
 
-function pickDirection(validDirs, currentDir, tileX, tileY, target, vulnerable, epsilon) {
+function pickDirection(validDirs, currentDir, tileX, tileY, target, vulnerable, epsilon, maze) {
   if (validDirs.length === 0) return null;
 
   const nonReversing = validDirs.filter((dir) => !isOppositeDirection(dir, currentDir));
@@ -118,7 +124,8 @@ function pickDirection(validDirs, currentDir, tileX, tileY, target, vulnerable, 
   let bestScore = vulnerable ? -Infinity : Infinity;
 
   for (const dir of candidates) {
-    const dist = manhattan(tileX + dir.dx, tileY + dir.dy, target.x, target.y);
+    const next = maze.getStepTarget(tileX, tileY, dir);
+    const dist = wrappedManhattan(next.x, next.y, target.x, target.y, maze.cols, maze.rows);
     const jittered = dist + (Math.random() - 0.5) * 0.35;
     if (vulnerable ? jittered > bestScore : jittered < bestScore) {
       bestScore = jittered;
@@ -171,8 +178,12 @@ function createGhost(def, ghostHub) {
     }
   }
 
-  function update(dt, maze, hero, cipherGhost) {
-    let remaining = SPEEDS.GHOST_TILES_PER_SEC * dt;
+  function update(dt, maze, hero, cipherGhost, level = 1) {
+    const speed = SPEEDS.GHOST_TILES_PER_SEC + Math.min(
+      SPEEDS.GHOST_MAX_BONUS,
+      Math.max(0, level - 1) * SPEEDS.GHOST_LEVEL_STEP
+    );
+    let remaining = speed * dt;
 
     while (remaining > CENTER_EPSILON) {
       if (isAtTileCenter(state.x, state.y)) {
@@ -200,7 +211,8 @@ function createGhost(def, ghostHub) {
           state.y,
           target,
           state.vulnerable,
-          def.epsilon
+          def.epsilon,
+          maze
         );
         if (!hasDirection(validDirs, nextDir)) {
           state.dir = null;
@@ -208,6 +220,13 @@ function createGhost(def, ghostHub) {
         }
 
         state.dir = nextDir;
+        const step = maze.getStepTarget(state.x, state.y, state.dir);
+        if (step.wrapped) {
+          state.x = step.x;
+          state.y = step.y;
+          continue;
+        }
+
         const move = Math.min(remaining, 1);
         state.x += state.dir.dx * move;
         state.y += state.dir.dy * move;

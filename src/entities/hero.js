@@ -7,6 +7,7 @@ const PILL_SCORES = Object.freeze({
   [PILL.STANDARD]: SCORING.STANDARD_PILL,
   [PILL.POWER]: SCORING.POWER_PILL,
   [PILL.BONUS]: SCORING.BONUS_PILL,
+  [PILL.STAR]: SCORING.STAR_PILL,
 });
 
 function isAtTileCenter(x, y) {
@@ -45,6 +46,8 @@ export function createHero(spawn) {
     result.scoreDelta += PILL_SCORES[pill] ?? 0;
     if (pill === PILL.POWER) {
       result.activatedOverdrive = true;
+    } else if (pill === PILL.LIFE) {
+      result.extraLife = true;
     }
   }
 
@@ -58,6 +61,7 @@ export function createHero(spawn) {
     const result = {
       scoreDelta: 0,
       activatedOverdrive: false,
+      extraLife: false,
       consumedPill: PILL.NONE,
       consumedBuffer: false,
     };
@@ -81,6 +85,13 @@ export function createHero(spawn) {
         if (!hasDirection(validDirs, state.dir)) {
           state.dir = null;
           break;
+        }
+
+        const step = maze.getStepTarget(state.x, state.y, state.dir);
+        if (step.wrapped) {
+          state.x = step.x;
+          state.y = step.y;
+          continue;
         }
 
         const move = Math.min(remaining, 1);

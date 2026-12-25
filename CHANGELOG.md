@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-25
+
+### Added
+- **Warp Tunnels:** Two opposite-edge portal pairs per maze (top–bottom and left–right) usable by both Hero and Ghosts, with pulsing neon portal markers.
+- **Star Pill (`300` pts):** Timed 5-pointed neon star pill spawning randomly throughout gameplay for 10 seconds (unlimited spawns per run).
+- **`+1` Life Pill:** Timed circle-enclosed `+1` extra-life pill spawning once per level for 10 seconds, allowing lives up to 9.
+- **Preferences Modal (`PREFS` / `O`):** Session-only Grid Size (`15×15`, `21×21`, `25×25`), Starting Lives (`1–5`), and `Clear High Score` (`nmc_high_score` cookie reset).
+
+### Changed
+- **Dynamic Maze & Level Scaling:** Generalized Hub/spawn/renderer geometry for any odd grid size `>= 15`, added per-level Ghost speed scaling, Overdrive duration scaling, maze loop variation, and subtle per-level wall palettes.
+
 ## [1.0.1] - 2026-12-25
 
 ### Added

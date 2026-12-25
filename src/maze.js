@@ -11,6 +11,8 @@ export const PILL = Object.freeze({
   STANDARD: 1,
   POWER: 2,
   BONUS: 3,
+  STAR: 4,
+  LIFE: 5,
 });
 
 export const DIRECTIONS = Object.freeze([
@@ -20,23 +22,51 @@ export const DIRECTIONS = Object.freeze([
   Object.freeze({ name: 'RIGHT', dx: 1, dy: 0 }),
 ]);
 
-const HUB_BOUNDS = Object.freeze({
-  minX: 9,
-  maxX: 11,
-  minY: 9,
-  maxY: 11,
-  centerX: 10,
-  centerY: 10,
-});
+function normalizeOddSize(value, fallback) {
+  const n = Number.isFinite(value) ? Math.floor(value) : fallback;
+  const clamped = Math.max(15, n);
+  return clamped % 2 === 1 ? clamped : clamped + 1;
+}
 
-const HUB_EXITS = Object.freeze([
-  Object.freeze({ x: 9, y: 8 }),
-  Object.freeze({ x: 11, y: 12 }),
-  Object.freeze({ x: 8, y: 11 }),
-  Object.freeze({ x: 12, y: 9 }),
-]);
+function computeMazeLayout(cols, rows) {
+  const centerX = Math.floor(cols / 2);
+  const centerY = Math.floor(rows / 2);
+  const hubBounds = {
+    minX: centerX - 1,
+    maxX: centerX + 1,
+    minY: centerY - 1,
+    maxY: centerY + 1,
+    centerX,
+    centerY,
+  };
 
-const HERO_SPAWN = Object.freeze({ x: 9, y: 17 });
+  const hubExits = centerX % 2 === 0
+    ? [
+        { x: hubBounds.minX, y: hubBounds.minY - 1 },
+        { x: hubBounds.maxX, y: hubBounds.maxY + 1 },
+        { x: hubBounds.minX - 1, y: hubBounds.maxY },
+        { x: hubBounds.maxX + 1, y: hubBounds.minY },
+      ]
+    : [
+        { x: centerX, y: hubBounds.minY - 1 },
+        { x: centerX, y: hubBounds.maxY + 1 },
+        { x: hubBounds.minX - 1, y: centerY },
+        { x: hubBounds.maxX + 1, y: centerY },
+      ];
+
+  const heroX = centerX % 2 === 1 ? centerX : centerX - 1;
+  const heroY = (rows - 4) % 2 === 1 ? rows - 4 : rows - 3;
+  const warpX = centerX % 2 === 1 ? centerX : centerX - 1;
+  const warpY = centerY % 2 === 1 ? centerY : centerY - 1;
+
+  return {
+    hubBounds,
+    hubExits,
+    heroSpawn: { x: heroX, y: heroY },
+    warpX,
+    warpY,
+  };
+}
 
 function createRng(seed) {
   let state = seed >>> 0;
@@ -62,12 +92,12 @@ function inBounds(x, y, cols, rows) {
   return Number.isInteger(x) && Number.isInteger(y) && x >= 0 && x < cols && y >= 0 && y < rows;
 }
 
-function isInsideHub(x, y) {
+function isInsideHub(x, y, hubBounds) {
   return (
-    x >= HUB_BOUNDS.minX &&
-    x <= HUB_BOUNDS.maxX &&
-    y >= HUB_BOUNDS.minY &&
-    y <= HUB_BOUNDS.maxY
+    x >= hubBounds.minX &&
+    x <= hubBounds.maxX &&
+    y >= hubBounds.minY &&
+    y <= hubBounds.maxY
   );
 }
 
@@ -75,18 +105,19 @@ function createEmptyGrid(cols, rows, fillValue) {
   return Array.from({ length: rows }, () => Array(cols).fill(fillValue));
 }
 
-function carveSpanningTree(grid, cols, rows, rand) {
+function carveSpanningTree(grid, cols, rows, rand, layout) {
+  const { hubBounds, heroSpawn } = layout;
   const visited = createEmptyGrid(cols, rows, false);
 
-  for (let y = HUB_BOUNDS.minY; y <= HUB_BOUNDS.maxY; y += 1) {
-    for (let x = HUB_BOUNDS.minX; x <= HUB_BOUNDS.maxX; x += 1) {
+  for (let y = hubBounds.minY; y <= hubBounds.maxY; y += 1) {
+    for (let x = hubBounds.minX; x <= hubBounds.maxX; x += 1) {
       visited[y][x] = true;
     }
   }
 
-  const stack = [{ x: HERO_SPAWN.x, y: HERO_SPAWN.y }];
-  visited[HERO_SPAWN.y][HERO_SPAWN.x] = true;
-  grid[HERO_SPAWN.y][HERO_SPAWN.x] = TILE.CORRIDOR;
+  const stack = [{ x: heroSpawn.x, y: heroSpawn.y }];
+  visited[heroSpawn.y][heroSpawn.x] = true;
+  grid[heroSpawn.y][heroSpawn.x] = TILE.CORRIDOR;
 
   while (stack.length > 0) {
     const current = stack[stack.length - 1];
@@ -111,15 +142,29 @@ function carveSpanningTree(grid, cols, rows, rand) {
   }
 }
 
-function carveHubAndExits(grid) {
-  for (let y = HUB_BOUNDS.minY; y <= HUB_BOUNDS.maxY; y += 1) {
-    for (let x = HUB_BOUNDS.minX; x <= HUB_BOUNDS.maxX; x += 1) {
+function carveHubAndExits(grid, layout) {
+  const { hubBounds, hubExits } = layout;
+  for (let y = hubBounds.minY; y <= hubBounds.maxY; y += 1) {
+    for (let x = hubBounds.minX; x <= hubBounds.maxX; x += 1) {
       grid[y][x] = TILE.HUB;
     }
   }
-  for (const exit of HUB_EXITS) {
+  for (const exit of hubExits) {
     grid[exit.y][exit.x] = TILE.CORRIDOR;
   }
+}
+
+function carveWarpTunnels(grid, cols, rows, layout) {
+  const { warpX, warpY } = layout;
+  grid[0][warpX] = TILE.CORRIDOR;
+  grid[1][warpX] = TILE.CORRIDOR;
+  grid[rows - 1][warpX] = TILE.CORRIDOR;
+  grid[rows - 2][warpX] = TILE.CORRIDOR;
+
+  grid[warpY][0] = TILE.CORRIDOR;
+  grid[warpY][1] = TILE.CORRIDOR;
+  grid[warpY][cols - 1] = TILE.CORRIDOR;
+  grid[warpY][cols - 2] = TILE.CORRIDOR;
 }
 
 function countWalkableNeighbors(grid, x, y, cols, rows) {
@@ -134,12 +179,12 @@ function countWalkableNeighbors(grid, x, y, cols, rows) {
   return count;
 }
 
-function braidMaze(grid, cols, rows, rand) {
-  const extraLoopRate = 0.14;
+function braidMaze(grid, cols, rows, rand, hubBounds, level) {
+  const extraLoopRate = Math.min(0.32, 0.12 + (level - 1) * 0.025);
 
   for (let y = 1; y < rows - 1; y += 2) {
     for (let x = 1; x < cols - 1; x += 2) {
-      if (isInsideHub(x, y)) continue;
+      if (isInsideHub(x, y, hubBounds)) continue;
 
       const neighbors = countWalkableNeighbors(grid, x, y, cols, rows);
       const isDeadEnd = neighbors <= 1;
@@ -152,7 +197,7 @@ function braidMaze(grid, cols, rows, rand) {
         const nx = x + dir.dx * 2;
         const ny = y + dir.dy * 2;
         if (nx <= 0 || nx >= cols - 1 || ny <= 0 || ny >= rows - 1) continue;
-        if (isInsideHub(nx, ny) || grid[wy][wx] !== TILE.WALL) continue;
+        if (isInsideHub(nx, ny, hubBounds) || grid[wy][wx] !== TILE.WALL) continue;
         candidates.push({ wx, wy });
       }
 
@@ -193,7 +238,8 @@ function isFullyConnected(grid, cols, rows, start) {
   return reached === totalWalkable;
 }
 
-function placePills(grid, cols, rows, rand) {
+function placePills(grid, cols, rows, rand, layout) {
+  const { hubBounds, heroSpawn } = layout;
   const pills = createEmptyGrid(cols, rows, PILL.NONE);
 
   const powerAnchors = [
@@ -213,8 +259,8 @@ function placePills(grid, cols, rows, rand) {
   for (let y = 1; y < rows - 1; y += 1) {
     for (let x = 1; x < cols - 1; x += 1) {
       if (grid[y][x] !== TILE.CORRIDOR || pills[y][x] !== PILL.NONE) continue;
-      if (x === HERO_SPAWN.x && y === HERO_SPAWN.y) continue;
-      const dist = Math.abs(x - HUB_BOUNDS.centerX) + Math.abs(y - HUB_BOUNDS.centerY);
+      if (x === heroSpawn.x && y === heroSpawn.y) continue;
+      const dist = Math.abs(x - hubBounds.centerX) + Math.abs(y - hubBounds.centerY);
       if (dist >= 4 && dist <= 7) {
         const deg = countWalkableNeighbors(grid, x, y, cols, rows);
         if (deg >= 2) bonusCandidates.push({ x, y, deg });
@@ -237,7 +283,7 @@ function placePills(grid, cols, rows, rand) {
   for (let y = 1; y < rows - 1; y += 1) {
     for (let x = 1; x < cols - 1; x += 1) {
       if (grid[y][x] !== TILE.CORRIDOR || pills[y][x] !== PILL.NONE) continue;
-      if (x === HERO_SPAWN.x && y === HERO_SPAWN.y) continue;
+      if (x === heroSpawn.x && y === heroSpawn.y) continue;
       pills[y][x] = PILL.STANDARD;
       standardCount += 1;
     }
@@ -246,31 +292,59 @@ function placePills(grid, cols, rows, rand) {
   return { pills, standardCount };
 }
 
-export function createMaze(level = 1, seed) {
-  const cols = GRID.COLS;
-  const rows = GRID.ROWS;
+export function createMaze(level = 1, seed, options = {}) {
+  const cols = normalizeOddSize(options.cols, GRID.COLS);
+  const rows = normalizeOddSize(options.rows, GRID.ROWS);
+  const layout = computeMazeLayout(cols, rows);
   const baseSeed = seed !== undefined
     ? seed >>> 0
     : ((Math.floor(Math.random() * 0xffffffff) ^ (level * 0x9e3779b9)) >>> 0);
   const rand = createRng(baseSeed);
 
   const grid = createEmptyGrid(cols, rows, TILE.WALL);
-  carveSpanningTree(grid, cols, rows, rand);
-  carveHubAndExits(grid);
-  braidMaze(grid, cols, rows, rand);
+  carveSpanningTree(grid, cols, rows, rand, layout);
+  carveHubAndExits(grid, layout);
+  braidMaze(grid, cols, rows, rand, layout.hubBounds, level);
+  carveWarpTunnels(grid, cols, rows, layout);
 
-  const connected = isFullyConnected(grid, cols, rows, HERO_SPAWN);
-  const { pills, standardCount } = placePills(grid, cols, rows, rand);
+  const connected = isFullyConnected(grid, cols, rows, layout.heroSpawn);
+  const { pills, standardCount } = placePills(grid, cols, rows, rand, layout);
   let remainingStandardPills = standardCount;
+
+  const warpTunnels = [
+    { x: layout.warpX, y: 0, edge: 'TOP' },
+    { x: layout.warpX, y: rows - 1, edge: 'BOTTOM' },
+    { x: 0, y: layout.warpY, edge: 'LEFT' },
+    { x: cols - 1, y: layout.warpY, edge: 'RIGHT' },
+  ];
 
   function isWalkable(tileX, tileY) {
     if (!inBounds(tileX, tileY, cols, rows)) return false;
     return grid[tileY][tileX] !== TILE.WALL;
   }
 
+  function getStepTarget(tileX, tileY, dir) {
+    if (tileX === layout.warpX && tileY === 0 && dir.dy === -1) {
+      return { x: layout.warpX, y: rows - 1, wrapped: true };
+    }
+    if (tileX === layout.warpX && tileY === rows - 1 && dir.dy === 1) {
+      return { x: layout.warpX, y: 0, wrapped: true };
+    }
+    if (tileX === 0 && tileY === layout.warpY && dir.dx === -1) {
+      return { x: cols - 1, y: layout.warpY, wrapped: true };
+    }
+    if (tileX === cols - 1 && tileY === layout.warpY && dir.dx === 1) {
+      return { x: 0, y: layout.warpY, wrapped: true };
+    }
+    return { x: tileX + dir.dx, y: tileY + dir.dy, wrapped: false };
+  }
+
   function getValidDirections(tileX, tileY) {
     if (!isWalkable(tileX, tileY)) return [];
-    return DIRECTIONS.filter((dir) => isWalkable(tileX + dir.dx, tileY + dir.dy));
+    return DIRECTIONS.filter((dir) => {
+      const next = getStepTarget(tileX, tileY, dir);
+      return isWalkable(next.x, next.y);
+    });
   }
 
   function consumePill(tileX, tileY) {
@@ -282,6 +356,28 @@ export function createMaze(level = 1, seed) {
     return type;
   }
 
+  function placeSpecialPill(type) {
+    const candidates = [];
+    for (let y = 1; y < rows - 1; y += 1) {
+      for (let x = 1; x < cols - 1; x += 1) {
+        if (grid[y][x] !== TILE.CORRIDOR || pills[y][x] !== PILL.NONE) continue;
+        if (x === layout.heroSpawn.x && y === layout.heroSpawn.y) continue;
+        candidates.push({ x, y });
+      }
+    }
+    if (candidates.length === 0) return null;
+    const pick = candidates[Math.floor(Math.random() * candidates.length)];
+    pills[pick.y][pick.x] = type;
+    return pick;
+  }
+
+  function clearPillAt(tileX, tileY, expectedType) {
+    if (!inBounds(tileX, tileY, cols, rows)) return;
+    if (pills[tileY][tileX] === expectedType) {
+      pills[tileY][tileX] = PILL.NONE;
+    }
+  }
+
   return {
     level,
     seed: baseSeed,
@@ -289,20 +385,24 @@ export function createMaze(level = 1, seed) {
     rows,
     grid,
     pills,
-    heroSpawn: { ...HERO_SPAWN },
+    warpTunnels,
+    heroSpawn: { ...layout.heroSpawn },
     ghostHub: {
-      x: HUB_BOUNDS.centerX,
-      y: HUB_BOUNDS.centerY,
-      minX: HUB_BOUNDS.minX,
-      maxX: HUB_BOUNDS.maxX,
-      minY: HUB_BOUNDS.minY,
-      maxY: HUB_BOUNDS.maxY,
-      exits: HUB_EXITS.map((e) => ({ ...e })),
+      x: layout.hubBounds.centerX,
+      y: layout.hubBounds.centerY,
+      minX: layout.hubBounds.minX,
+      maxX: layout.hubBounds.maxX,
+      minY: layout.hubBounds.minY,
+      maxY: layout.hubBounds.maxY,
+      exits: layout.hubExits.map((e) => ({ ...e })),
     },
     isFullyConnected: () => connected,
     isWalkable,
+    getStepTarget,
     getValidDirections,
     consumePill,
+    placeSpecialPill,
+    clearPillAt,
     getRemainingStandardPills: () => remainingStandardPills,
   };
 }
