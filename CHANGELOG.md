@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.0.5] - 2026-12-25
+
+### Added
+- **Web Audio Pill Sounds & Volume Controls:** Zero-asset Web Audio synthesizer (`src/audio.js`) with distinct sounds for standard vs. special pills (`POWER`, `BONUS`, `STAR`, `LIFE`), live HUD mute toggle + volume slider, and synchronized Settings controls.
+- **Immunity Pill (House Vulnerability):** Session preference (default `ON`) allowing Power/Immunity Pills to make `waiting` and `cooldown` house ghosts vulnerable and consumable in place (resetting their `3s` cool-off timer).
+- **Colored HUD Header Values:** Score (Yellow), High Score (Green), Level (Blue), and dynamic Lives coloring (Red at `0`, Yellow at `1`, Green when `> 1`).
+
+### Changed
+- **Settings Rename & Gear Icon:** Renamed HUD `PREFS` button to `SETTINGS` with an inline SVG gear icon and updated the modal title to `SETTINGS`.
+
 ## [1.0.4] - 2026-12-25
 
 ### Added
