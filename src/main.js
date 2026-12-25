@@ -4,6 +4,7 @@ import { createHero } from './entities/hero.js';
 import { createInput } from './input.js';
 import { createMaze } from './maze.js';
 import { createRenderer } from './renderer.js';
+import { loadHighScore, saveHighScore } from './storage.js';
 
 const canvas = document.getElementById('game-canvas');
 const ctx = canvas?.getContext('2d') ?? null;
@@ -24,7 +25,7 @@ const LEVEL_CLEAR_DURATION_MS = 1800;
 
 const state = {
   score: 0,
-  highScore: 0,
+  highScore: loadHighScore(),
   level: 1,
   lives: SCORING.INITIAL_LIVES,
   paused: false,
@@ -75,7 +76,7 @@ function addScore(delta) {
   if (delta <= 0) return;
   state.score += delta;
   if (state.score > state.highScore) {
-    state.highScore = state.score;
+    state.highScore = saveHighScore(state.score);
   }
 }
 
