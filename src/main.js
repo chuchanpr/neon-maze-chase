@@ -1,11 +1,13 @@
-import { COLORS, GRID, SCORING, TIMINGS } from './config.js';
+import { GRID, SCORING, TIMINGS } from './config.js';
 import { createGhostGang } from './entities/ghost.js';
 import { createHero } from './entities/hero.js';
 import { createInput } from './input.js';
-import { createMaze, PILL, TILE } from './maze.js';
+import { createMaze } from './maze.js';
+import { createRenderer } from './renderer.js';
 
 const canvas = document.getElementById('game-canvas');
 const ctx = canvas?.getContext('2d') ?? null;
+const renderer = createRenderer(ctx);
 
 const hud = {
   score: document.getElementById('hud-score'),
@@ -18,6 +20,7 @@ const hud = {
 const initialMaze = createMaze(1);
 
 const COLLISION_RADIUS_TILES = 0.6;
+const LEVEL_CLEAR_DURATION_MS = 1800;
 
 const state = {
   score: 0,
@@ -26,6 +29,7 @@ const state = {
   lives: SCORING.INITIAL_LIVES,
   paused: false,
   gameOver: false,
+  levelClearMs: 0,
   overdriveMs: 0,
   ghostComboIndex: 0,
   elapsedSec: 0,
@@ -67,175 +71,6 @@ function updateHud() {
   }
 }
 
-function renderMaze(cell) {
-  const { maze } = state;
-
-  for (let y = 0; y < maze.rows; y += 1) {
-    for (let x = 0; x < maze.cols; x += 1) {
-      const px = x * cell;
-      const py = y * cell;
-      const tile = maze.grid[y][x];
-
-      if (tile === TILE.WALL) {
-        ctx.fillStyle = COLORS.WALL_GLOW;
-        ctx.fillRect(px + 1, py + 1, cell - 2, cell - 2);
-        ctx.strokeStyle = COLORS.WALL_STROKE;
-        ctx.lineWidth = 1.5;
-        ctx.strokeRect(px + 2, py + 2, cell - 4, cell - 4);
-      } else if (tile === TILE.HUB) {
-        ctx.fillStyle = 'rgba(224, 64, 251, 0.12)';
-        ctx.fillRect(px, py, cell, cell);
-      }
-    }
-  }
-}
-
-function renderPills(cell, elapsedSec) {
-  const { maze } = state;
-  const pulse = 0.82 + 0.18 * Math.sin(elapsedSec * 5);
-
-  for (let y = 0; y < maze.rows; y += 1) {
-    for (let x = 0; x < maze.cols; x += 1) {
-      const pill = maze.pills[y][x];
-      if (pill === PILL.NONE) continue;
-
-      const cx = (x + 0.5) * cell;
-      const cy = (y + 0.5) * cell;
-
-      if (pill === PILL.STANDARD) {
-        ctx.fillStyle = COLORS.PILL_STANDARD;
-        ctx.beginPath();
-        ctx.arc(cx, cy, Math.max(2, cell * 0.11), 0, Math.PI * 2);
-        ctx.fill();
-      } else if (pill === PILL.POWER) {
-        ctx.fillStyle = COLORS.PILL_POWER;
-        ctx.beginPath();
-        ctx.arc(cx, cy, Math.max(4, cell * 0.25 * pulse), 0, Math.PI * 2);
-        ctx.fill();
-      } else if (pill === PILL.BONUS) {
-        const r = Math.max(4, cell * 0.24 * pulse);
-        ctx.fillStyle = COLORS.PILL_BONUS;
-        ctx.beginPath();
-        ctx.moveTo(cx, cy - r);
-        ctx.lineTo(cx + r, cy);
-        ctx.lineTo(cx, cy + r);
-        ctx.lineTo(cx - r, cy);
-        ctx.closePath();
-        ctx.fill();
-      }
-    }
-  }
-}
-
-function renderHero(cell, elapsedSec) {
-  const { hero } = state;
-  const heroX = (hero.x + 0.5) * cell;
-  const heroY = (hero.y + 0.5) * cell;
-  const radius = Math.max(4, cell * 0.32 * (0.9 + 0.1 * Math.sin(elapsedSec * 6)));
-
-  ctx.fillStyle = COLORS.HERO;
-  ctx.beginPath();
-  ctx.arc(heroX, heroY, radius, 0, Math.PI * 2);
-  ctx.fill();
-
-  if (hero.dir) {
-    ctx.fillStyle = COLORS.BG;
-    ctx.beginPath();
-    ctx.arc(
-      heroX + hero.dir.dx * radius * 0.4,
-      heroY + hero.dir.dy * radius * 0.4,
-      Math.max(1.5, radius * 0.22),
-      0,
-      Math.PI * 2
-    );
-    ctx.fill();
-  }
-}
-
-function renderGhosts(cell, elapsedSec) {
-  const isWarning = state.overdriveMs > 0 && state.overdriveMs <= TIMINGS.POWER_PILL_WARNING_MS;
-  const flickerAlt = isWarning && Math.floor(elapsedSec * 12) % 2 === 1;
-
-  for (const ghost of state.ghosts) {
-    const gx = (ghost.x + 0.5) * cell;
-    const gy = (ghost.y + 0.5) * cell;
-    const radius = Math.max(4, cell * 0.34);
-
-    if (ghost.vulnerable) {
-      const jitterX = isWarning ? (Math.sin(elapsedSec * 45 + ghost.y) * cell * 0.04) : 0;
-      ctx.strokeStyle = flickerAlt ? COLORS.TEXT : COLORS.GHOST_VULNERABLE;
-      ctx.fillStyle = flickerAlt ? 'rgba(226, 232, 240, 0.25)' : 'rgba(56, 189, 248, 0.22)';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(gx + jitterX, gy, radius, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-    } else {
-      ctx.fillStyle = ghost.color;
-      ctx.beginPath();
-      ctx.arc(gx, gy, radius, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    const eyeOffsetX = ghost.dir ? ghost.dir.dx * radius * 0.25 : 0;
-    const eyeOffsetY = ghost.dir ? ghost.dir.dy * radius * 0.25 : 0;
-    const eyeSpread = radius * 0.32;
-    const eyeRadius = Math.max(1.5, radius * 0.16);
-
-    ctx.fillStyle = COLORS.BG;
-    ctx.beginPath();
-    ctx.arc(gx - eyeSpread + eyeOffsetX, gy - radius * 0.1 + eyeOffsetY, eyeRadius, 0, Math.PI * 2);
-    ctx.arc(gx + eyeSpread + eyeOffsetX, gy - radius * 0.1 + eyeOffsetY, eyeRadius, 0, Math.PI * 2);
-    ctx.fill();
-  }
-}
-
-function renderOverlay(size, label, color) {
-  ctx.fillStyle = 'rgba(7, 9, 19, 0.72)';
-  ctx.fillRect(0, 0, size, size);
-
-  ctx.fillStyle = color;
-  ctx.font = `700 ${Math.max(18, Math.round(size * 0.055))}px ui-monospace, monospace`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(label, size / 2, size / 2);
-}
-
-function render(elapsedSec) {
-  if (!ctx) return;
-  const size = state.boardPx;
-  const cell = size / GRID.COLS;
-
-  ctx.fillStyle = COLORS.BG;
-  ctx.fillRect(0, 0, size, size);
-
-  ctx.strokeStyle = COLORS.GRID_LINE;
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  for (let i = 1; i < GRID.COLS; i += 1) {
-    const x = Math.round(i * cell) + 0.5;
-    ctx.moveTo(x, 0);
-    ctx.lineTo(x, size);
-  }
-  for (let j = 1; j < GRID.ROWS; j += 1) {
-    const y = Math.round(j * cell) + 0.5;
-    ctx.moveTo(0, y);
-    ctx.lineTo(size, y);
-  }
-  ctx.stroke();
-
-  renderMaze(cell);
-  renderPills(cell, elapsedSec);
-  renderHero(cell, elapsedSec);
-  renderGhosts(cell, elapsedSec);
-
-  if (state.gameOver) {
-    renderOverlay(size, 'GAME OVER', COLORS.GHOST_CIPHER);
-  } else if (state.paused) {
-    renderOverlay(size, 'PAUSED', COLORS.HERO);
-  }
-}
-
 function addScore(delta) {
   if (delta <= 0) return;
   state.score += delta;
@@ -251,6 +86,25 @@ function resetPositions() {
   for (const ghost of state.ghosts) {
     ghost.respawn(state.maze.ghostHub);
   }
+}
+
+function advanceLevel() {
+  state.level += 1;
+  state.maze = createMaze(state.level);
+  state.input?.clearBuffer();
+  resetPositions();
+}
+
+function restartGame() {
+  state.score = 0;
+  state.level = 1;
+  state.lives = SCORING.INITIAL_LIVES;
+  state.paused = false;
+  state.gameOver = false;
+  state.levelClearMs = 0;
+  state.maze = createMaze(1);
+  state.input?.clearBuffer();
+  resetPositions();
 }
 
 function handleGhostCollisions() {
@@ -276,6 +130,14 @@ function handleGhostCollisions() {
 
 function update(dt) {
   if (state.paused || state.gameOver) return;
+
+  if (state.levelClearMs > 0) {
+    state.levelClearMs = Math.max(0, state.levelClearMs - dt * 1000);
+    if (state.levelClearMs === 0) {
+      advanceLevel();
+    }
+    return;
+  }
 
   if (state.overdriveMs > 0) {
     state.overdriveMs = Math.max(0, state.overdriveMs - dt * 1000);
@@ -304,6 +166,16 @@ function update(dt) {
     }
   }
 
+  if (state.maze.getRemainingStandardPills() === 0) {
+    state.levelClearMs = LEVEL_CLEAR_DURATION_MS;
+    state.overdriveMs = 0;
+    state.ghostComboIndex = 0;
+    for (const ghost of state.ghosts) {
+      ghost.setVulnerable(false);
+    }
+    return;
+  }
+
   const cipher = state.ghosts[0];
   for (const ghost of state.ghosts) {
     ghost.update(dt, state.maze, state.hero, cipher);
@@ -323,8 +195,22 @@ function tick(timestamp) {
 
   update(dt);
   updateHud();
-  render(state.elapsedSec);
+  renderer.render(state);
   window.requestAnimationFrame(tick);
+}
+
+function onGameOverKeyDown(event) {
+  if (!state.gameOver || event.repeat) return;
+  if (event.key === 'Enter' || event.key === ' ') {
+    event.preventDefault();
+    restartGame();
+  }
+}
+
+function onCanvasTap() {
+  if (state.gameOver) {
+    restartGame();
+  }
 }
 
 function init() {
@@ -332,11 +218,14 @@ function init() {
   syncCanvasSize();
   state.input = createInput(canvas, {
     onTogglePause: () => {
+      if (state.gameOver || state.levelClearMs > 0) return;
       state.paused = !state.paused;
     },
   });
   updateHud();
   window.addEventListener('resize', syncCanvasSize);
+  window.addEventListener('keydown', onGameOverKeyDown);
+  canvas.addEventListener('click', onCanvasTap);
   window.requestAnimationFrame(tick);
 }
 

@@ -1,0 +1,223 @@
+import { COLORS, GRID, TIMINGS } from './config.js';
+import { PILL, TILE } from './maze.js';
+
+function renderGrid(ctx, size, cell) {
+  ctx.strokeStyle = COLORS.GRID_LINE;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let i = 1; i < GRID.COLS; i += 1) {
+    const x = Math.round(i * cell) + 0.5;
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, size);
+  }
+  for (let j = 1; j < GRID.ROWS; j += 1) {
+    const y = Math.round(j * cell) + 0.5;
+    ctx.moveTo(0, y);
+    ctx.lineTo(size, y);
+  }
+  ctx.stroke();
+}
+
+function renderMaze(ctx, maze, cell) {
+  for (let y = 0; y < maze.rows; y += 1) {
+    for (let x = 0; x < maze.cols; x += 1) {
+      const px = x * cell;
+      const py = y * cell;
+      const tile = maze.grid[y][x];
+
+      if (tile === TILE.WALL) {
+        ctx.fillStyle = COLORS.WALL_GLOW;
+        ctx.fillRect(px + 1, py + 1, cell - 2, cell - 2);
+        ctx.strokeStyle = COLORS.WALL_STROKE;
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(px + 2, py + 2, cell - 4, cell - 4);
+      } else if (tile === TILE.HUB) {
+        ctx.fillStyle = 'rgba(224, 64, 251, 0.14)';
+        ctx.fillRect(px, py, cell, cell);
+        ctx.strokeStyle = 'rgba(224, 64, 251, 0.35)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(px + 1, py + 1, cell - 2, cell - 2);
+      }
+    }
+  }
+}
+
+function renderPills(ctx, maze, cell, elapsedSec) {
+  const pulse = 0.82 + 0.18 * Math.sin(elapsedSec * 5);
+
+  for (let y = 0; y < maze.rows; y += 1) {
+    for (let x = 0; x < maze.cols; x += 1) {
+      const pill = maze.pills[y][x];
+      if (pill === PILL.NONE) continue;
+
+      const cx = (x + 0.5) * cell;
+      const cy = (y + 0.5) * cell;
+
+      if (pill === PILL.STANDARD) {
+        ctx.fillStyle = COLORS.PILL_STANDARD;
+        ctx.beginPath();
+        ctx.arc(cx, cy, Math.max(2, cell * 0.11), 0, Math.PI * 2);
+        ctx.fill();
+      } else if (pill === PILL.POWER) {
+        const radius = Math.max(4, cell * 0.24 * pulse);
+        ctx.strokeStyle = 'rgba(0, 240, 255, 0.45)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius + 2.5, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = COLORS.PILL_POWER;
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (pill === PILL.BONUS) {
+        const r = Math.max(4, cell * 0.24 * pulse);
+        ctx.fillStyle = COLORS.PILL_BONUS;
+        ctx.strokeStyle = '#fef08a';
+        ctx.lineWidth = 1.25;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - r);
+        ctx.lineTo(cx + r, cy);
+        ctx.lineTo(cx, cy + r);
+        ctx.lineTo(cx - r, cy);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+  }
+}
+
+function renderHero(ctx, hero, cell, elapsedSec) {
+  const heroX = (hero.x + 0.5) * cell;
+  const heroY = (hero.y + 0.5) * cell;
+  const radius = Math.max(4, cell * 0.32 * (0.9 + 0.1 * Math.sin(elapsedSec * 6)));
+
+  if (hero.dir) {
+    // Directional trail behind Pulse
+    for (let i = 2; i >= 1; i -= 1) {
+      ctx.fillStyle = `rgba(0, 240, 255, ${0.18 / i})`;
+      ctx.beginPath();
+      ctx.arc(
+        heroX - hero.dir.dx * cell * 0.28 * i,
+        heroY - hero.dir.dy * cell * 0.28 * i,
+        radius * (1 - i * 0.22),
+        0,
+        Math.PI * 2
+      );
+      ctx.fill();
+    }
+  }
+
+  ctx.fillStyle = COLORS.HERO;
+  ctx.beginPath();
+  ctx.arc(heroX, heroY, radius, 0, Math.PI * 2);
+  ctx.fill();
+
+  if (hero.dir) {
+    ctx.fillStyle = COLORS.BG;
+    ctx.beginPath();
+    ctx.arc(
+      heroX + hero.dir.dx * radius * 0.42,
+      heroY + hero.dir.dy * radius * 0.42,
+      Math.max(1.5, radius * 0.22),
+      0,
+      Math.PI * 2
+    );
+    ctx.fill();
+  }
+}
+
+function renderGhosts(ctx, ghosts, cell, overdriveMs, elapsedSec) {
+  const isWarning = overdriveMs > 0 && overdriveMs <= TIMINGS.POWER_PILL_WARNING_MS;
+  const flickerAlt = isWarning && Math.floor(elapsedSec * 12) % 2 === 1;
+
+  for (const ghost of ghosts) {
+    const gx = (ghost.x + 0.5) * cell;
+    const gy = (ghost.y + 0.5) * cell;
+    const radius = Math.max(4, cell * 0.34);
+
+    if (ghost.vulnerable) {
+      const jitterX = isWarning ? Math.sin(elapsedSec * 45 + ghost.y) * cell * 0.04 : 0;
+      ctx.strokeStyle = flickerAlt ? COLORS.TEXT : COLORS.GHOST_VULNERABLE;
+      ctx.fillStyle = flickerAlt ? 'rgba(226, 232, 240, 0.25)' : 'rgba(56, 189, 248, 0.22)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(gx + jitterX, gy, radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = ghost.color;
+      ctx.beginPath();
+      ctx.arc(gx, gy, radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    const eyeOffsetX = ghost.dir ? ghost.dir.dx * radius * 0.25 : 0;
+    const eyeOffsetY = ghost.dir ? ghost.dir.dy * radius * 0.25 : 0;
+    const eyeSpread = radius * 0.32;
+    const eyeRadius = Math.max(1.5, radius * 0.16);
+
+    ctx.fillStyle = COLORS.BG;
+    ctx.beginPath();
+    ctx.arc(gx - eyeSpread + eyeOffsetX, gy - radius * 0.1 + eyeOffsetY, eyeRadius, 0, Math.PI * 2);
+    ctx.arc(gx + eyeSpread + eyeOffsetX, gy - radius * 0.1 + eyeOffsetY, eyeRadius, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function renderOverlay(ctx, size, title, color, subtitle) {
+  ctx.fillStyle = 'rgba(7, 9, 19, 0.78)';
+  ctx.fillRect(0, 0, size, size);
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = color;
+  ctx.font = `700 ${Math.max(18, Math.round(size * 0.055))}px ui-monospace, monospace`;
+  ctx.fillText(title, size / 2, subtitle ? size / 2 - size * 0.04 : size / 2);
+
+  if (subtitle) {
+    ctx.fillStyle = COLORS.TEXT;
+    ctx.font = `600 ${Math.max(11, Math.round(size * 0.024))}px ui-monospace, monospace`;
+    ctx.fillText(subtitle, size / 2, size / 2 + size * 0.045);
+  }
+}
+
+export function createRenderer(ctx) {
+  function render(state) {
+    if (!ctx) return;
+    const size = state.boardPx;
+    const cell = size / GRID.COLS;
+
+    ctx.fillStyle = COLORS.BG;
+    ctx.fillRect(0, 0, size, size);
+
+    renderGrid(ctx, size, cell);
+    renderMaze(ctx, state.maze, cell);
+    renderPills(ctx, state.maze, cell, state.elapsedSec);
+    renderHero(ctx, state.hero, cell, state.elapsedSec);
+    renderGhosts(ctx, state.ghosts, cell, state.overdriveMs, state.elapsedSec);
+
+    if (state.gameOver) {
+      renderOverlay(
+        ctx,
+        size,
+        'GAME OVER',
+        COLORS.GHOST_CIPHER,
+        'PRESS ENTER / SPACE OR TAP TO RESTART'
+      );
+    } else if (state.levelClearMs > 0) {
+      renderOverlay(
+        ctx,
+        size,
+        'LEVEL CLEAR',
+        COLORS.PILL_BONUS,
+        `LEVEL ${state.level + 1} INCOMING...`
+      );
+    } else if (state.paused) {
+      renderOverlay(ctx, size, 'PAUSED', COLORS.HERO, 'PRESS P OR SPACE TO RESUME');
+    }
+  }
+
+  return { render };
+}
