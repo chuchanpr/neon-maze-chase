@@ -12,12 +12,13 @@ Execute before implementing any new feature, phase, or architectural change:
    - Decide target code and plan directories.
    - Save the locked spec/plan to `plan/` using versioned naming: `plan_v001.md` (`001` = `0.0.1`).
    - **Versioning:** Bump the lower digit (`v002`, `v003`, ...) for minor features/updates; bump the higher digit (`v100`) for the first launch and GitHub commit.
+   - **Parked Improvements:** If the plan implements any item from `docs/parked_improvements.md`, explicitly note the item(s) in the plan.
 
 ## Delivery Pipeline (Build Workflow)
 
 Execute every phase and feature strictly in this order using an isolated **Git worktree** for each feature/phase:
 
-1. **Build (in Git Worktree)** — Create a dedicated worktree and feature branch from `main`; implement per the locked plan in `plan/`.
+1. **Build (in Git Worktree)** — Create a dedicated worktree and feature branch from `main`; implement per the locked plan in `plan/`. If the plan implements any item from `docs/parked_improvements.md`, remove the implemented item(s) from `docs/parked_improvements.md` and renumber the remaining items sequentially.
 2. **Review** — Audit all changed files against `AGENTS.md` for compliance, simplification, reusability, edge-case/runtime bugs, and security issues (XSS, unsafe DOM injection, cookie flags, CSP).
 3. **Pre-PR Browser Smoke Test** — Serve over a local HTTP server and verify in a live browser with zero console/runtime errors. Capture screenshots of at least the default Light Mode and Dark Mode states and attach/reference them in the PR before merge.
 4. **Commit + PR** — Commit and open a PR against `main` using the required PR format:

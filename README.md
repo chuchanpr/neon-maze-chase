@@ -2,6 +2,8 @@
 
 A zero-build, retro-neon arcade maze chase game built with vanilla HTML5 Canvas and ES Modules. Runs directly in any modern browser or on GitHub Pages with no bundler or runtime dependencies.
 
+**Play Online:** [Play Neon Maze Chase on GitHub Pages](https://chuchanpr.github.io/neon-maze-chase/)
+
 ## Gameplay & Controls
 
 - **Move:** `Arrow` keys or `WASD` (touch swipe supported on mobile)
