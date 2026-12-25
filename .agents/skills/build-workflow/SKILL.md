@@ -32,7 +32,8 @@ Execute every phase and feature strictly in this order using an isolated **Git w
 ## 4. Commit + PR
 
 - Commit changes on the feature branch and push to `origin`.
-- Open a PR against `main` using the required PR format:
+- **Never** open a PR with an empty body or rely on `gh pr create --fill` alone without a structured description.
+- Open a PR against `main` using `gh pr create --title "..." --body-file <path>` (or explicit `--body "..."`) with the required PR format:
 
 ```markdown
 ## What
@@ -47,6 +48,8 @@ Implementation approach.
 ## Proof of Fix
 (Required for bug fixes) Command output, test/repro evidence, or browser verification proving the bug is resolved.
 ```
+
+- Immediately verify the created PR body with `gh pr view <num> --json body`, confirming `## What`, `## Why`, and `## How` are present and non-empty (plus `## Proof of Fix` when the PR addresses a bug, e.g., `fix:` title or `fix/` / `bugfix/` branch). If anything is missing, fix it with `gh pr edit` before requesting Copilot review.
 
 ## 5. Copilot Review
 
