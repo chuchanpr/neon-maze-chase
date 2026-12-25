@@ -6,6 +6,10 @@
   --muted: #7b8ba8;
   --cyan: #00f0ff;
   --violet: #7c3aed;
+  --hud-yellow: #facc15;
+  --hud-green: #4ade80;
+  --hud-blue: #38bdf8;
+  --hud-red: #f87171;
   --board-width: min(92vw, 76dvh, 630px);
 }
 
@@ -50,9 +54,13 @@ body {
 .hud-actions {
   display: flex;
   align-items: center;
+  gap: 8px;
 }
 
 .hud-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   padding: 6px 10px;
   background: transparent;
   color: var(--cyan);
@@ -66,6 +74,38 @@ body {
 
 .hud-btn:hover {
   background: rgb(0 240 255 / 14%);
+}
+
+.hud-icon {
+  display: block;
+  flex-shrink: 0;
+}
+
+.hud-icon-btn {
+  padding: 6px 8px;
+}
+
+.hud-icon-btn .sound-mute-line {
+  display: none;
+}
+
+.hud-icon-btn[aria-pressed='false'] {
+  color: var(--muted);
+  border-color: var(--border);
+}
+
+.hud-icon-btn[aria-pressed='false'] .sound-waves {
+  display: none;
+}
+
+.hud-icon-btn[aria-pressed='false'] .sound-mute-line {
+  display: inline;
+}
+
+.hud-volume {
+  width: 64px;
+  accent-color: var(--cyan);
+  cursor: pointer;
 }
 
 .hud-item {
@@ -83,6 +123,41 @@ body {
   font-size: 1.05rem;
   font-weight: 700;
   color: var(--text);
+}
+
+#hud-score {
+  color: var(--hud-yellow);
+}
+
+#hud-high-score {
+  color: var(--hud-green);
+}
+
+#hud-level {
+  color: var(--hud-blue);
+}
+
+#hud-lives[data-tone='danger'] {
+  color: var(--hud-red);
+}
+
+#hud-lives[data-tone='warn'] {
+  color: var(--hud-yellow);
+}
+
+#hud-lives[data-tone='ok'] {
+  color: var(--hud-green);
+}
+
+@media (width <= 520px) {
+  .hud {
+    grid-template-columns: repeat(4, 1fr);
+  }
+
+  .hud-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+  }
 }
 
 .overdrive-bar {
@@ -161,6 +236,38 @@ body {
 
 .pref-row-action {
   gap: 8px;
+}
+
+.pref-row-inline {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.pref-checkbox {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--cyan);
+  cursor: pointer;
+}
+
+.pref-range-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pref-range {
+  flex: 1;
+  accent-color: var(--cyan);
+  cursor: pointer;
+}
+
+.pref-range-value {
+  min-width: 3.2em;
+  text-align: right;
+  font-size: 0.8rem;
+  color: var(--text);
 }
 
 .pref-label {

@@ -27,7 +27,40 @@
         <span class="hud-value" id="hud-lives">2</span>
       </div>
       <div class="hud-actions">
-        <button type="button" class="hud-btn" id="btn-prefs" aria-haspopup="dialog">PREFS</button>
+        <button
+          type="button"
+          class="hud-btn hud-icon-btn"
+          id="btn-sound-toggle"
+          aria-label="Mute sound"
+          aria-pressed="true"
+          title="Toggle sound"
+        >
+          <svg class="hud-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path class="sound-waves" d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path class="sound-waves" d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+            <line class="sound-mute-line" x1="22" y1="9" x2="16" y2="15"></line>
+            <line class="sound-mute-line" x1="16" y1="9" x2="22" y2="15"></line>
+          </svg>
+        </button>
+        <input
+          class="hud-volume"
+          id="hud-volume"
+          type="range"
+          min="0"
+          max="100"
+          step="5"
+          value="60"
+          aria-label="Volume"
+          title="Volume"
+        >
+        <button type="button" class="hud-btn" id="btn-prefs" aria-haspopup="dialog">
+          <svg class="hud-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+          <span>SETTINGS</span>
+        </button>
       </div>
     </header>
 
@@ -42,7 +75,7 @@
 
   <div class="modal-backdrop" id="prefs-modal" role="dialog" aria-modal="true" aria-labelledby="prefs-title" hidden>
     <div class="modal-panel">
-      <h2 class="modal-title" id="prefs-title">PREFERENCES</h2>
+      <h2 class="modal-title" id="prefs-title">SETTINGS</h2>
 
       <div class="pref-row">
         <label class="pref-label" for="pref-grid-size">GRID SIZE</label>
@@ -76,6 +109,32 @@
           <option value="4">4</option>
           <option value="5">5</option>
         </select>
+      </div>
+
+      <div class="pref-row pref-row-inline">
+        <label class="pref-label" for="pref-sound-enabled">SOUND</label>
+        <input class="pref-checkbox" id="pref-sound-enabled" type="checkbox" checked>
+      </div>
+
+      <div class="pref-row">
+        <label class="pref-label" for="pref-sound-volume">VOLUME</label>
+        <div class="pref-range-wrap">
+          <input
+            class="pref-range"
+            id="pref-sound-volume"
+            type="range"
+            min="0"
+            max="100"
+            step="5"
+            value="60"
+          >
+          <span class="pref-range-value" id="pref-sound-volume-value">60%</span>
+        </div>
+      </div>
+
+      <div class="pref-row pref-row-inline">
+        <label class="pref-label" for="pref-immunity-pill">IMMUNITY PILL (AFFECTS HOUSE)</label>
+        <input class="pref-checkbox" id="pref-immunity-pill" type="checkbox" checked>
       </div>
 
       <div class="pref-row pref-row-action">

@@ -206,16 +206,28 @@ function createGhost(def, ghostHub) {
     state.mode = 'returning';
   }
 
-  function setVulnerable(isVulnerable) {
-    if (state.mode !== 'active') {
+  function resetHouseCooldown() {
+    state.vulnerable = false;
+    state.mode = 'cooldown';
+    state.waitMs = TIMINGS.GHOST_COOLDOWN_MS;
+    state.dir = null;
+  }
+
+  function setVulnerable(isVulnerable, { includeHouse = false } = {}) {
+    if (!isVulnerable) {
       state.vulnerable = false;
       return;
     }
-    if (isVulnerable && !state.vulnerable && state.dir) {
-      const reversed = DIRECTIONS.find((d) => d.dx === -state.dir.dx && d.dy === -state.dir.dy);
-      if (reversed) state.dir = reversed;
+    const isHouseMode = state.mode === 'waiting' || state.mode === 'cooldown';
+    if (state.mode === 'active') {
+      if (!state.vulnerable && state.dir) {
+        const reversed = DIRECTIONS.find((d) => d.dx === -state.dir.dx && d.dy === -state.dir.dy);
+        if (reversed) state.dir = reversed;
+      }
+      state.vulnerable = true;
+      return;
     }
-    state.vulnerable = isVulnerable;
+    state.vulnerable = includeHouse && isHouseMode;
   }
 
   function refreshRoamTarget(maze, hero) {
@@ -369,6 +381,7 @@ function createGhost(def, ghostHub) {
     },
     setVulnerable,
     sendHome,
+    resetHouseCooldown,
     respawn,
     update,
   };

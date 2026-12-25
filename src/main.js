@@ -1,4 +1,5 @@
-import { GRID, SCORING, TIMINGS } from './config.js';
+import { createAudioEngine } from './audio.js';
+import { AUDIO, GRID, SCORING, TIMINGS } from './config.js';
 import { createGhostGang } from './entities/ghost.js';
 import { createHero } from './entities/hero.js';
 import { createInput } from './input.js';
@@ -16,6 +17,8 @@ const hud = {
   level: document.getElementById('hud-level'),
   lives: document.getElementById('hud-lives'),
   overdriveFill: document.getElementById('overdrive-fill'),
+  soundToggle: document.getElementById('btn-sound-toggle'),
+  volumeSlider: document.getElementById('hud-volume'),
 };
 
 const prefsUi = {
@@ -25,6 +28,10 @@ const prefsUi = {
   gridCustomRow: document.getElementById('pref-grid-custom-row'),
   gridCustomInput: document.getElementById('pref-grid-custom'),
   livesSelect: document.getElementById('pref-starting-lives'),
+  soundEnabled: document.getElementById('pref-sound-enabled'),
+  soundVolume: document.getElementById('pref-sound-volume'),
+  soundVolumeValue: document.getElementById('pref-sound-volume-value'),
+  immunityPill: document.getElementById('pref-immunity-pill'),
   clearBtn: document.getElementById('btn-clear-high-score'),
   status: document.getElementById('prefs-status'),
   cancelBtn: document.getElementById('btn-prefs-cancel'),
@@ -34,7 +41,15 @@ const prefsUi = {
 const prefs = {
   gridSize: GRID.COLS,
   startingLives: SCORING.INITIAL_LIVES,
+  soundEnabled: AUDIO.DEFAULT_ENABLED,
+  soundVolume: AUDIO.DEFAULT_VOLUME,
+  immunityPillAffectsHouse: true,
 };
+
+const audio = createAudioEngine({
+  enabled: prefs.soundEnabled,
+  volume: prefs.soundVolume,
+});
 
 function randomRangeMs(minMs, maxMs) {
   return minMs + Math.random() * (maxMs - minMs);
@@ -129,7 +144,11 @@ function updateHud() {
   if (hud.score) hud.score.textContent = String(state.score);
   if (hud.highScore) hud.highScore.textContent = String(state.highScore);
   if (hud.level) hud.level.textContent = String(state.level);
-  if (hud.lives) hud.lives.textContent = String(state.lives);
+  if (hud.lives) {
+    hud.lives.textContent = String(state.lives);
+    hud.lives.dataset.tone =
+      state.lives <= 0 ? 'danger' : state.lives === 1 ? 'warn' : 'ok';
+  }
 
   if (hud.overdriveFill) {
     const maxMs = Math.max(1, state.overdriveMaxMs);
@@ -183,7 +202,9 @@ function restartGame() {
 
 function handleGhostCollisions() {
   for (const ghost of state.ghosts) {
-    if (ghost.mode !== 'active') continue;
+    const isHouseVulnerable =
+      ghost.vulnerable && (ghost.mode === 'waiting' || ghost.mode === 'cooldown');
+    if (ghost.mode !== 'active' && !isHouseVulnerable) continue;
 
     const dx = Math.abs(state.hero.x - ghost.x);
     const dy = Math.abs(state.hero.y - ghost.y);
@@ -195,7 +216,11 @@ function handleGhostCollisions() {
       const idx = Math.min(state.ghostComboIndex, SCORING.GHOST_COMBO.length - 1);
       addScore(SCORING.GHOST_COMBO[idx]);
       state.ghostComboIndex += 1;
-      ghost.sendHome();
+      if (ghost.mode === 'active') {
+        ghost.sendHome();
+      } else {
+        ghost.resetHouseCooldown();
+      }
     } else {
       state.lives = Math.max(0, state.lives - 1);
       if (state.lives === 0) {
@@ -286,6 +311,13 @@ function update(dt) {
   if (result.scoreDelta > 0) {
     addScore(result.scoreDelta);
   }
+  if (result.consumedPill !== PILL.NONE) {
+    if (result.consumedPill === PILL.STANDARD) {
+      audio.playStandardPill();
+    } else {
+      audio.playSpecialPill();
+    }
+  }
   if (result.consumedPill === PILL.STAR) {
     starPill.active = false;
     starPill.remainingMs = 0;
@@ -305,7 +337,7 @@ function update(dt) {
     state.overdriveMs = state.overdriveMaxMs;
     state.ghostComboIndex = 0;
     for (const ghost of state.ghosts) {
-      ghost.setVulnerable(true);
+      ghost.setVulnerable(true, { includeHouse: prefs.immunityPillAffectsHouse });
     }
   }
 
@@ -342,6 +374,46 @@ function tick(timestamp) {
   window.requestAnimationFrame(tick);
 }
 
+function syncAudioUi() {
+  const volumePct = Math.round(prefs.soundVolume * 100);
+  if (hud.soundToggle) {
+    hud.soundToggle.setAttribute('aria-pressed', String(prefs.soundEnabled));
+    hud.soundToggle.setAttribute('aria-label', prefs.soundEnabled ? 'Mute sound' : 'Unmute sound');
+  }
+  if (hud.volumeSlider) {
+    hud.volumeSlider.value = String(volumePct);
+  }
+  if (prefsUi.soundEnabled) {
+    prefsUi.soundEnabled.checked = prefs.soundEnabled;
+  }
+  if (prefsUi.soundVolume) {
+    prefsUi.soundVolume.value = String(volumePct);
+  }
+  if (prefsUi.soundVolumeValue) {
+    prefsUi.soundVolumeValue.textContent = `${volumePct}%`;
+  }
+}
+
+function onHudSoundToggle() {
+  audio.unlock();
+  prefs.soundEnabled = !prefs.soundEnabled;
+  audio.setEnabled(prefs.soundEnabled);
+  syncAudioUi();
+}
+
+function onHudVolumeInput() {
+  if (!hud.volumeSlider) return;
+  audio.unlock();
+  prefs.soundVolume = Number(hud.volumeSlider.value) / 100;
+  audio.setVolume(prefs.soundVolume);
+  syncAudioUi();
+}
+
+function onModalVolumeInput() {
+  if (!prefsUi.soundVolume || !prefsUi.soundVolumeValue) return;
+  prefsUi.soundVolumeValue.textContent = `${prefsUi.soundVolume.value}%`;
+}
+
 function syncCustomGridVisibility(isCustom) {
   if (prefsUi.gridCustomRow) {
     prefsUi.gridCustomRow.hidden = !isCustom;
@@ -361,6 +433,11 @@ function openPrefsModal() {
   }
   syncCustomGridVisibility(!isPreset);
   if (prefsUi.livesSelect) prefsUi.livesSelect.value = String(prefs.startingLives);
+  if (prefsUi.soundEnabled) prefsUi.soundEnabled.checked = prefs.soundEnabled;
+  const volumePct = Math.round(prefs.soundVolume * 100);
+  if (prefsUi.soundVolume) prefsUi.soundVolume.value = String(volumePct);
+  if (prefsUi.soundVolumeValue) prefsUi.soundVolumeValue.textContent = `${volumePct}%`;
+  if (prefsUi.immunityPill) prefsUi.immunityPill.checked = prefs.immunityPillAffectsHouse;
   if (prefsUi.status) prefsUi.status.textContent = '';
   prefsUi.modal.hidden = false;
 }
@@ -401,6 +478,18 @@ function applyPrefs() {
   ) {
     prefs.startingLives = chosenLives;
   }
+  if (prefsUi.soundEnabled) {
+    prefs.soundEnabled = prefsUi.soundEnabled.checked;
+    audio.setEnabled(prefs.soundEnabled);
+  }
+  if (prefsUi.soundVolume) {
+    prefs.soundVolume = Number(prefsUi.soundVolume.value) / 100;
+    audio.setVolume(prefs.soundVolume);
+  }
+  if (prefsUi.immunityPill) {
+    prefs.immunityPillAffectsHouse = prefsUi.immunityPill.checked;
+  }
+  syncAudioUi();
   if (prefsUi.modal) prefsUi.modal.hidden = true;
   restartGame();
 }
@@ -413,6 +502,7 @@ function onClearHighScore() {
 }
 
 function onGlobalKeyDown(event) {
+  audio.unlock();
   if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
 
   if (event.key === 'Escape' && isPrefsOpen()) {
@@ -437,6 +527,7 @@ function onGlobalKeyDown(event) {
 }
 
 function onCanvasTap() {
+  audio.unlock();
   if (state.gameOver && !isPrefsOpen()) {
     restartGame();
   }
@@ -453,11 +544,15 @@ function init() {
     isBlocked: isPrefsOpen,
   });
   updateHud();
+  syncAudioUi();
   window.addEventListener('resize', syncCanvasSize);
   window.addEventListener('keydown', onGlobalKeyDown);
   canvas.addEventListener('click', onCanvasTap);
+  hud.soundToggle?.addEventListener('click', onHudSoundToggle);
+  hud.volumeSlider?.addEventListener('input', onHudVolumeInput);
   prefsUi.openBtn?.addEventListener('click', openPrefsModal);
   prefsUi.gridSelect?.addEventListener('change', onGridSelectChange);
+  prefsUi.soundVolume?.addEventListener('input', onModalVolumeInput);
   prefsUi.cancelBtn?.addEventListener('click', closePrefsModal);
   prefsUi.applyBtn?.addEventListener('click', applyPrefs);
   prefsUi.clearBtn?.addEventListener('click', onClearHighScore);
