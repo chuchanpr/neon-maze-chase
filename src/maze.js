@@ -238,22 +238,59 @@ function isFullyConnected(grid, cols, rows, start) {
   return reached === totalWalkable;
 }
 
-function placePills(grid, cols, rows, rand, layout) {
+function placePowerPills(grid, pills, cols, rows, rand, layout, randomizePowerPills) {
   const { hubBounds, heroSpawn } = layout;
-  const pills = createEmptyGrid(cols, rows, PILL.NONE);
+  if (!randomizePowerPills) {
+    const powerAnchors = [
+      { x: 1, y: 1 },
+      { x: cols - 2, y: 1 },
+      { x: 1, y: rows - 2 },
+      { x: cols - 2, y: rows - 2 },
+    ];
+    for (const pos of powerAnchors) {
+      if (grid[pos.y][pos.x] === TILE.CORRIDOR) {
+        pills[pos.y][pos.x] = PILL.POWER;
+      }
+    }
+    return;
+  }
 
-  const powerAnchors = [
-    { x: 1, y: 1 },
-    { x: cols - 2, y: 1 },
-    { x: 1, y: rows - 2 },
-    { x: cols - 2, y: rows - 2 },
-  ];
-
-  for (const pos of powerAnchors) {
-    if (grid[pos.y][pos.x] === TILE.CORRIDOR) {
-      pills[pos.y][pos.x] = PILL.POWER;
+  const quadrants = [[], [], [], []];
+  const allEligible = [];
+  for (let y = 1; y < rows - 1; y += 1) {
+    for (let x = 1; x < cols - 1; x += 1) {
+      if (grid[y][x] !== TILE.CORRIDOR) continue;
+      if (x === heroSpawn.x && y === heroSpawn.y) continue;
+      const qi = (y < hubBounds.centerY ? 0 : 2) + (x < hubBounds.centerX ? 0 : 1);
+      const pos = { x, y };
+      quadrants[qi].push(pos);
+      allEligible.push(pos);
     }
   }
+
+  let placed = 0;
+  for (const candidates of quadrants) {
+    if (candidates.length === 0) continue;
+    const pick = candidates[Math.floor(rand() * candidates.length)];
+    pills[pick.y][pick.x] = PILL.POWER;
+    placed += 1;
+  }
+
+  if (placed < 4) {
+    shuffleInPlace(allEligible, rand);
+    for (const pos of allEligible) {
+      if (placed >= 4) break;
+      if (pills[pos.y][pos.x] !== PILL.NONE) continue;
+      pills[pos.y][pos.x] = PILL.POWER;
+      placed += 1;
+    }
+  }
+}
+
+function placePills(grid, cols, rows, rand, layout, options = {}) {
+  const { hubBounds, heroSpawn } = layout;
+  const pills = createEmptyGrid(cols, rows, PILL.NONE);
+  placePowerPills(grid, pills, cols, rows, rand, layout, Boolean(options.randomizePowerPills));
 
   const bonusCandidates = [];
   for (let y = 1; y < rows - 1; y += 1) {
@@ -308,7 +345,9 @@ export function createMaze(level = 1, seed, options = {}) {
   carveWarpTunnels(grid, cols, rows, layout);
 
   const connected = isFullyConnected(grid, cols, rows, layout.heroSpawn);
-  const { pills, standardCount } = placePills(grid, cols, rows, rand, layout);
+  const { pills, standardCount } = placePills(grid, cols, rows, rand, layout, {
+    randomizePowerPills: Boolean(options.randomizePowerPills),
+  });
   let remainingStandardPills = standardCount;
 
   const warpTunnels = [
