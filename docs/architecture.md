@@ -1,0 +1,158 @@
+# Neon Maze Chase — Architecture & Engineering Reference
+
+## 1. Overview & Stack
+
+**Neon Maze Chase** is a zero-build Vanilla HTML5 Canvas + ES Modules arcade maze game designed to run identically on a local HTTP server (`python -m http.server 8080`) and on GitHub Pages with no bundler, transpiler, or runtime npm dependencies.
+
+- **Zero-Build Static ES Modules:** Native `<script type="module" src="src/main.js">` loads all modules directly over HTTP/HTTPS.
+- **Relative Asset Paths:** `index.html` references `styles/main.css` and `src/main.js` without leading slashes so the app works both at `/` and under project subpaths (e.g., `/neon-maze-chase/`).
+- **Strict Content Security Policy (CSP):** `index.html` enforces `default-src 'self'; script-src 'self'; style-src 'self';`.
+- **DOM Security:** No `innerHTML` or dynamic HTML string injection is used; HUD values are updated via `textContent` and `data-*` attributes, and all gameplay visuals are drawn via Canvas 2D.
+- **HiDPI & Frame Pacing:** `src/main.js` scales the canvas using `devicePixelRatio` for crisp lines on HiDPI displays and clamps `requestAnimationFrame` delta-time to `TIMINGS.MAX_DT_SEC` (`0.05s`) to prevent large simulation jumps across tab switches.
+
+---
+
+## 2. Module Responsibilities
+
+- **`index.html`**: Semantic shell containing the HUD (`SCORE`, `HIGH SCORE`, `LEVEL`, `LIVES`, Overdrive bar, audio controls, and Settings gear button `#btn-prefs`), the `<canvas id="game-canvas">` stage, and the `#prefs-modal` Settings dialog.
+- **`styles/main.css`**: Responsive layout and theme CSS variables (`surface`, `border`, `muted`, `accent`, `backdrop`), sizing the game container for desktop and mobile viewports without horizontal overflow, plus HUD value colors (`#hud-score` yellow, `#hud-high-score` green, `#hud-level` blue, and dynamic `data-tone` coloring on `#hud-lives`: `danger` red at `0`, `warn` yellow at `1`, `ok` green when `> 1`).
+- **`src/config.js`**: Frozen configuration constants (`GRID`, `SPEEDS`, `TIMINGS`, `SCORING`, `COLORS`, `STORAGE`, `AUDIO`) shared across all modules.
+- **`src/main.js`**: Central state machine, game loop, HUD synchronization, Overdrive/special-pill timers, collision handling, level transitions (`LEVEL CLEAR` / `GAME OVER`), and session-only `prefs` state for the Settings modal.
+- **`src/maze.js`**: Procedural odd-lattice braided maze generator (`createMaze`), warp tunnel layout, connectivity verification, pill placement, and tile/step boundary API.
+- **`src/input.js`**: Keyboard (`Arrow` keys, `WASD`, `P`, `Space`, `Enter`, `Esc`) and single-touch swipe gesture handling.
+- **`src/entities/hero.js`**: Grid-snapped hero movement, turn buffering, and facing/mouth-animation state.
+- **`src/entities/ghost.js`**: Four-sentinel Ghost Gang AI, staggered hub release, stochastic intersection pathing, vulnerable mode, and BFS hub return.
+- **`src/renderer.js`**: HTML5 Canvas 2D drawing for the grid, maze walls, warp portals, pills, hero, ghosts, and overlays (`PAUSED`, `LEVEL CLEAR`, `GAME OVER`).
+- **`src/audio.js`**: Zero-asset Web Audio API synthesizer for standard and special pill sound effects.
+- **`src/theme.js`**: Session-scoped theme engine supporting System (`prefers-color-scheme`), curated Light/Dark presets, and custom background/text colors.
+- **`src/storage.js`**: Browser cookie persistence (`nmc_high_score`) with dynamic path scoping and strict integer validation.
+
+---
+
+## 3. Maze & Pill Engine (`src/maze.js`)
+
+### Odd-Lattice Carving & Dynamic Grid Geometry
+
+- `createMaze(level, seed, options)` supports any odd square grid `>= 15` (presets `15×15`, `21×21`, `25×25`, and custom odd sizes `15`–`35` via `normalizeOddSize(value, fallback)`). Odd dimensions ensure symmetric outer walls, odd-aligned corridors, and a centered Ghost Gang hub.
+- Corridors are carved on odd coordinates using a randomized recursive backtracker seeded with a `mulberry32` PRNG so every run and level generates a unique maze.
+- `computeMazeLayout(cols, rows)` dynamically computes `hubBounds`, `hubExits` (four cardinal exits connecting directly to odd-lattice corridor cells), `heroSpawn`, and warp tunnel coordinates (`warpX`, `warpY`).
+
+### Warp Tunnels & Braided Connectivity
+
+- **Warp Tunnels:** Edge openings `(warpX, 0)` ↔ `(warpX, rows - 1)` and `(0, warpY)` ↔ `(cols - 1, warpY)` wrap seamlessly across opposite edges. `maze.getStepTarget(tileX, tileY, dir)` abstracts single-tile stepping and edge wrapping for both `hero.js` and `ghost.js`.
+- **Braided Loops:** After spanning-tree carving, `braidMaze()` inspects every odd-lattice non-hub cell. Dead ends (walkable neighbor count `<= 1`) carve a bridge through an adjacent wall to another odd cell, and non-dead-end cells carve extra loops at a level-scaled `extraLoopRate` to create multiple flanking routes.
+- **BFS Verification:** `isFullyConnected()` runs a Breadth-First Search from `heroSpawn` across all non-wall tiles to guarantee 100% of walkable tiles (including the Ghost Gang hub and all four exits) are reachable.
+- **Boundary API:** `isWalkable(tileX, tileY)` and `getValidDirections(tileX, tileY)` enforce wall boundaries so entities can never enter `TILE.WALL` tiles.
+
+### Pill Placement & Level Scaling
+
+- **Standard Pills (`+10 pts`, `PILL.STANDARD`):** Placed on all remaining `TILE.CORRIDOR` tiles (excluding `heroSpawn`, `TILE.HUB`, Power, and Bonus tiles). Clearing all Standard Pills triggers `LEVEL CLEAR`.
+- **Power / Immunity Pills (`+50 pts`, `PILL.POWER`):**
+  - Default (`randomizePowerPills: false`): Placed at the 4 outer corners `(1, 1)`, `(cols - 2, 1)`, `(1, rows - 2)`, and `(cols - 2, rows - 2)`.
+  - Randomized (`randomizePowerPills: true`, toggled via `RANDOMIZE IMMUNITY PILLS` in Settings): Places 1 `PILL.POWER` per quadrant (split by `hubBounds.centerX` and `hubBounds.centerY`) on a randomly chosen `TILE.CORRIDOR` tile (excluding `heroSpawn` and `TILE.HUB`), with a fallback to any remaining eligible `TILE.CORRIDOR` tile if a quadrant has none.
+- **Bonus Pills (`+150 pts`, `PILL.BONUS`):** 2–3 pills placed on high-degree central corridor junctions near the hub.
+- **Timed Special Pills (`PILL.STAR` & `PILL.LIFE`):**
+  - `PILL.STAR` (`+300 pts`) respawns on a random unoccupied interior corridor tile after a `12–22s` cooldown.
+  - `PILL.LIFE` (`+1` life, capped at `SCORING.MAX_LIVES = 9`) spawns at most once per level after a `6–18s` delay.
+  - Both remain active for `10s` (`TIMINGS.SPECIAL_PILL_DURATION_MS`) with a `2s` flicker warning (`TIMINGS.SPECIAL_PILL_WARNING_MS`) and do not count toward `remainingStandardPills`.
+- **Even-Level Bonus Life:** Clearing an even level starting at Level 2 (`2, 4, 6, ...`) awards `+1` life (capped at `SCORING.MAX_LIVES`) and displays `+1 BONUS LIFE` on the `LEVEL CLEAR` overlay.
+
+---
+
+## 4. Hero & Input (`src/input.js`, `src/entities/hero.js`)
+
+### Input Handling (`src/input.js`)
+
+- **Keyboard:** Maps `ArrowUp`/`ArrowDown`/`ArrowLeft`/`ArrowRight` and `W`/`A`/`S`/`D` (case-insensitive) to canonical `DIRECTIONS`. `P` and `Space` toggle pause (ignoring `event.repeat`), while `Enter` restarts on `GAME OVER` and directional keys/swipes or `Enter`/`Space`/`P`/tap resume from pause.
+- **Shortcut Safety:** Events with `ctrlKey`, `metaKey`, or `altKey` are ignored so browser shortcuts remain intact; Arrow keys and `Space` call `preventDefault()` to prevent page scrolling.
+- **Touch Swipes:** Tracks a single active touch on `#game-canvas`. Once displacement exceeds `24px`, the dominant axis sets the buffered direction and re-anchors the touch origin so players can chain corner turns in one continuous swipe.
+
+### Grid-Snapped Movement & Turn Buffering (`src/entities/hero.js`)
+
+- **Tile-Coordinate Space:** Hero `(x, y)` uses tile units where integers represent exact tile centers. Movement runs at `SPEEDS.HERO_TILES_PER_SEC` (`6.0` tiles/sec).
+- **Sub-Step Center Snapping:** `update()` advances remaining distance in a loop bounded by the next tile center:
+  - **At Tile Center:** Snaps `(x, y)` to integers, checks `maze.getValidDirections(tileX, tileY)`, applies `bufferedDir` if valid, and stops cleanly (`dir = null`) if blocked by a wall.
+  - **Between Tile Centers:** Allows immediate 180-degree reversal along the corridor and snaps cleanly at the next tile center so floating-point drift never accumulates.
+- **Facing & Mouth State:** Tracks `facingDir` (defaulting to `RIGHT`, preserved when stopped) and `isMoving` for the renderer's wedge mouth animation.
+
+---
+
+## 5. Ghost Gang AI (`src/entities/ghost.js`)
+
+### Sentinel Roles, Speeds & Staggered Release
+
+All 4 sentinels share a base speed of `SPEEDS.GHOST_TILES_PER_SEC` (`5.6` tiles/sec) plus a per-level bonus (`+0.15` per level up to `+1.2`), scaled by each sentinel's explicit `speedMultiplier`:
+
+| Sentinel | Color | Role | `speedMultiplier` | Release Order (`3000ms` interval) |
+| :--- | :--- | :--- | :--- | :--- |
+| **Cipher** | Neon Red (`#ff2e63`) | Hunter — targets hero's rounded tile | `1.00` | `0` (`0 ms`, immediate) |
+| **Glitch** | Neon Amber (`#ffab00`) | Flanker — mirrors Cipher across 2 tiles ahead of hero | `0.86` | `1` (`3000 ms`) |
+| **Proxy** | Neon Lime (`#76ff03`) | Roamer — wanders randomly, chases within `6` tiles | `0.80` | `2` (`6000 ms`) |
+| **Vector** | Neon Magenta (`#e040fb`) | Ambusher — targets `4` tiles ahead of hero | `0.92` | `3` (`9000 ms`) |
+
+- Keeping `Cipher` at `state.ghosts[0]` preserves `Glitch`'s flanker vector lookup without extra indirection.
+- While in `'waiting'` mode inside the hub, ghosts remain stationary and do not collide with the hero.
+
+### Stochastic Intersection Pathing
+
+At every tile center, each active ghost queries `maze.getValidDirections(tileX, tileY)`:
+
+1. **No-Reversal Rule:** Immediate 180-degree reversals are excluded unless at a dead end (`nonReversing.length === 0`).
+2. **Epsilon-Greedy Selection:** At intersections (`candidates.length > 1`), with probability `epsilon` (`0.2`–`0.35` by role), the ghost picks a random valid direction. Otherwise, it scores candidates using `wrappedManhattan` distance (evaluating shortest paths through warp tunnels) plus small jitter (`±0.175`) so paths never collapse into a deterministic script.
+
+### Overdrive, Timer Stacking, House Vulnerability & Return Lifecycle
+
+- **Overdrive & Timer Stacking:** Consuming `PILL.POWER` adds `durationMs = getOverdriveDurationMs(state.level)` (`8000ms` minus `350ms` per level down to a `4500ms` floor) to `state.overdriveMs` (`state.overdriveMs += durationMs` when already active, or `= durationMs` from `0`). `state.overdriveMaxMs` is synced to `state.overdriveMs` so the HUD bar drains from `100%` over the full stacked duration. `state.ghostComboIndex` is preserved while Overdrive is already active and reset to `0` only when starting from `0` (or on expiration, level clear, or position reset).
+- **Vulnerable Mode:** Active ghosts move at `0.5×` their `baseSpeed` (`SPEEDS.GHOST_VULNERABLE_MULTIPLIER`), invert Manhattan scoring to flee, and flicker during the final `2000ms` (`TIMINGS.POWER_PILL_WARNING_MS`).
+- **House Vulnerability:** When `prefs.immunityPillAffectsHouse` is `true` (default), `waiting` and `cooldown` ghosts inside the hub also become `vulnerable` while staying stationary. Eating a vulnerable house ghost awards the next combo score (`SCORING.GHOST_COMBO`: `[200, 400, 800, 1600]`) and calls `ghost.resetHouseCooldown()` in place.
+- **Consumed Return & Cooldown:** Eating an active vulnerable ghost calls `ghost.sendHome()`, switching it to `'returning'` (`vulnerable = false`) at `0.5×` speed (`SPEEDS.GHOST_RETURN_MULTIPLIER`). At each tile center, `findShortestReturnDir()` runs a BFS over walkable tiles (including warp tunnels) back to its hub spawn, then enters `'cooldown'` for `TIMINGS.GHOST_COOLDOWN_MS` (`3000ms`) before resuming `'active'` chase. `'returning'` and `'cooldown'` ghosts are non-colliding and cannot be re-eaten.
+- **Hero Caught:** Colliding with an active non-vulnerable ghost decrements `state.lives` (starting at `SCORING.INITIAL_LIVES = 2`), resets entity positions, and transitions to `GAME OVER` when `lives` reaches `0`.
+
+---
+
+## 6. Renderer, Audio & Themes (`src/renderer.js`, `src/audio.js`, `src/theme.js`)
+
+### Canvas Renderer (`src/renderer.js`)
+
+- **Grid, Walls & Portals:** Draws `1px` grid guides aligned to half-pixel coordinates, `TILE.WALL` blocks using `COLORS.LEVEL_THEMES` cycled per level, violet-accented `TILE.HUB` cells, and warp portal markers.
+- **Pills:** Renders `PILL.STANDARD` (dots), `PILL.POWER` (pulsing cyan orbs), `PILL.BONUS` (pulsing golden diamonds), and timed `PILL.STAR` / `PILL.LIFE` pills with `2s` expiration flicker.
+- **Hero Wedge Mouth & Pause UX:** Renders the hero as a circular arc with a directional wedge mouth (`0.04–0.62 rad` oscillating via `Math.sin(elapsedSec * 18)` while moving; `0.28 rad` idle). While paused (including `awaitingLevelStart` when `prefs.pauseAtLevelStart` is `true`), ghosts are hidden, the hero renders above the overlay with a pulsing neon highlight ring, and resuming runs a `2000ms` (`TIMINGS.HERO_RESUME_ANIM_MS`) hero scale-down (`1.65×` → `1.0×`).
+- **Ghosts & Overlays:** Renders role-colored sentinels with directional eyes, hollow cyan/glitching vulnerable ghosts, translucent ring + floating eyes for `'returning'` ghosts, reduced-opacity `'cooldown'` ghosts, and centered `PAUSED`, `LEVEL CLEAR`, and `GAME OVER` overlays.
+
+### Web Audio Synthesizer (`src/audio.js`)
+
+- Lazily initializes `window.AudioContext || window.webkitAudioContext` on first user interaction (`audio.unlock()`) to respect browser autoplay policies without external audio files.
+- Routes short oscillator envelopes through a master `GainNode` scaled by `enabled ? volume : 0` using smooth `setTargetAtTime` transitions, differentiating `playStandardPill()` blips from `playSpecialPill()` chimes (`POWER`, `BONUS`, `STAR`, `LIFE`).
+- HUD speaker toggle (`#btn-sound-toggle`) and volume slider (`#hud-volume`) update `prefs` and `audio` live and stay synced with the Settings modal.
+
+### Theme Engine (`src/theme.js`)
+
+- Session-scoped in memory (preserving the cookie-only persistence rule).
+- Defaults to `System` (`prefers-color-scheme`) with `Classic` pure Black (`#000000`) in Dark mode and pure White (`#ffffff`) in Light mode.
+- Curated presets (`classic`, `midnight-paper`, `slate-ivory`) and `custom` background/text pickers derive `surface`, `border`, `muted`, `accent`, `gridLine`, `pillStandard`, `overlayBg`, and `backdrop` while keeping neon maze walls, hero, ghosts, and special pills unchanged.
+
+---
+
+## 7. Persistence & Privacy Boundary (`src/storage.js`)
+
+- **High Score Cookie Only:** Only `nmc_high_score` (`STORAGE.HIGH_SCORE_COOKIE`) is persisted in `document.cookie`. All Settings modal preferences (`Grid Size`, `Starting Lives`, `Pause at Level Start`, `Immunity Pill Affects House`, `Randomize Immunity Pills`, `Audio`, `Theme`) are strictly session-only in-memory state in `src/main.js`.
+- **Dynamic Cookie Attributes:**
+  - `path=<base-path>`: Derived from `location.pathname` so GitHub Pages project sites (`/neon-maze-chase/`) scope the cookie to the repository subpath rather than leaking across `<user>.github.io`.
+  - `max-age=31536000` (`STORAGE.COOKIE_MAX_AGE_SEC`, 1 year).
+  - `SameSite=Lax`.
+  - Conditional `; Secure` appended only when `location.protocol === 'https:'` so local HTTP testing (`http://127.0.0.1:8080/`) works alongside HTTPS production.
+  - **No `domain` attribute:** Omitted intentionally because `github.io` is on the Public Suffix List (PSL).
+- **Strict Validation:** `loadHighScore()` parses `nmc_high_score=` and accepts only `/^\d+$/` values that pass `Number.isSafeInteger`, falling back to `0` on missing or tampered values. The Settings modal provides a `Clear High Score` action wired to `clearHighScore()`.
+
+---
+
+## 8. CI, Release & GitHub Pages Workflow (`.github/`)
+
+- **Ephemeral Zero-Build Linting (`.github/workflows/ci.yml`):** Installs `eslint`, `@eslint/js`, `html-validate`, and `stylelint` (`stylelint-config-standard`) ephemerally on the CI runner (`npm install --no-save`) so the repository stays free of `package.json` and `node_modules`. Validates `src/**/*.js` (`eslint.config.mjs`), `styles/**/*.css` (`.stylelintrc.json`), and `index.html`.
+- **Secret Scanning:** `secret-scan` runs `gitleaks/gitleaks-action@v2` (`fetch-depth: 0`) on every PR and push to `main`.
+- **PR Checks & Dependabot:** `pr-description` enforces `## What`, `## Why`, and `## How` sections (plus `## Proof of Fix` for bug fixes), with an exemption for `dependabot[bot]`. `.github/dependabot.yml` configures weekly grouped `github-actions` updates with a `ci(deps)` prefix.
+- **Release-Gated GitHub Pages Deployment (`.github/workflows/release.yml`):**
+  1. On PRs, `release-check` in `ci.yml` verifies that any `VERSION` bump has a matching `## [X.Y.Z]` section in `CHANGELOG.md`.
+  2. On merge to `main`, `release.yml` reads `VERSION`, verifies `CHANGELOG.md`, skips if tag `vX.Y.Z` already exists, and otherwise creates the annotated tag and GitHub Release (`created == 'true'`).
+  3. Only when `needs.release.outputs.created == 'true'` does `deploy-pages` package the static site (`actions/upload-pages-artifact`) and deploy to GitHub Pages (`actions/deploy-pages`, `build_type: workflow`). PRs with `Release Required: No` do not redeploy GitHub Pages.
+- **Branch Protection:** `main` requires 1 approving review (`dismiss_stale_reviews: true`), passing `lint` and `secret-scan` checks, owner-only admin bypass (`enforce_admins: false`), and allows external fork PRs.
