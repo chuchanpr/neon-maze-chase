@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-26
+
+### Added
+- **Keyboard Shortcuts for Restart & Settings (`src/main.js`, `index.html`):** Added `R`, `Ctrl+R`, and `Cmd+R` to restart the game during play, pause, or game over (ignored while Settings is open or when typing in inputs), and `Ctrl+S`, `Cmd+S`, and `S` (plain `S` when paused, game over, or Settings is open so WASD Down `S` remains intact during gameplay) alongside `O` to toggle Settings. Updated HUD button tooltips to show `(R)` and `(O / S)`.
+
 ## [1.2.0] - 2026-12-26
 
 ### Added
