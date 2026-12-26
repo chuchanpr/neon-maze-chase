@@ -727,7 +727,7 @@ function onClearHighScore() {
 }
 
 function isTypingInInput(target) {
-  if (!(target instanceof HTMLElement)) return false;
+  if (!target || typeof target.closest !== 'function') return false;
   if (target.isContentEditable) return true;
   if (target.closest('textarea, select')) return true;
   const input = target.closest('input');
