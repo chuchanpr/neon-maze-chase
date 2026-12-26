@@ -8,7 +8,11 @@ import { createRenderer } from './renderer.js';
 import { clearHighScore, loadHighScore, saveHighScore } from './storage.js';
 import { createThemeManager } from './theme.js';
 
+const MAX_MOBILE_GRID_DIM = 55;
+
+const gameShell = document.querySelector('.game-shell');
 const canvas = document.getElementById('game-canvas');
+const stageEl = canvas?.parentElement ?? null;
 const ctx = canvas?.getContext('2d') ?? null;
 const renderer = createRenderer(ctx);
 
@@ -27,6 +31,7 @@ const prefsUi = {
   openBtn: document.getElementById('btn-prefs'),
   modal: document.getElementById('prefs-modal'),
   gridSelect: document.getElementById('pref-grid-size'),
+  gridCustomOption: document.querySelector('#pref-grid-size option[value="custom"]'),
   gridCustomRow: document.getElementById('pref-grid-custom-row'),
   gridCustomInput: document.getElementById('pref-grid-custom'),
   livesSelect: document.getElementById('pref-starting-lives'),
@@ -79,10 +84,37 @@ function getOverdriveDurationMs(level) {
   );
 }
 
+function isMobileDevice() {
+  return window.matchMedia('(pointer: coarse)').matches || window.innerWidth <= 600;
+}
+
 function getMazeOptions() {
+  const mobile = isMobileDevice();
+  const baseSize = mobile && !GRID.PRESETS.includes(prefs.gridSize) ? GRID.COLS : prefs.gridSize;
+  if (!mobile || !stageEl) {
+    return {
+      cols: baseSize,
+      rows: baseSize,
+      randomizePowerPills: prefs.randomizePowerPills,
+    };
+  }
+
+  const rect = stageEl.getBoundingClientRect();
+  if (rect.width <= 0 || rect.height <= 0) {
+    return {
+      cols: baseSize,
+      rows: baseSize,
+      randomizePowerPills: prefs.randomizePowerPills,
+    };
+  }
+
+  const isPortrait = rect.height >= rect.width;
+  const ratio = isPortrait ? rect.height / rect.width : rect.width / rect.height;
+  const scaled = normalizeOddSize(Math.round(baseSize * ratio), baseSize, MAX_MOBILE_GRID_DIM);
   return {
-    cols: prefs.gridSize,
-    rows: prefs.gridSize,
+    cols: isPortrait ? baseSize : Math.max(baseSize, scaled),
+    rows: isPortrait ? Math.max(baseSize, scaled) : baseSize,
+    maxSize: MAX_MOBILE_GRID_DIM,
     randomizePowerPills: prefs.randomizePowerPills,
   };
 }
@@ -134,6 +166,8 @@ const state = {
   ghostComboIndex: 0,
   elapsedSec: 0,
   boardPx: GRID.LOGICAL_SIZE,
+  boardWidth: GRID.LOGICAL_SIZE,
+  boardHeight: GRID.LOGICAL_SIZE,
   maze: initialMaze,
   hero: createHero(initialMaze.heroSpawn),
   ghosts: createGhostGang(initialMaze.ghostHub),
@@ -191,18 +225,28 @@ function resetSpecialPillsForLevel() {
 
 function syncCanvasSize() {
   if (!canvas || !ctx) return;
-  const rect = canvas.getBoundingClientRect();
-  const size = Math.max(1, Math.floor(Math.min(rect.width, rect.height)));
+  const rect = (stageEl ?? canvas).getBoundingClientRect();
+  const cols = state.maze?.cols || GRID.COLS;
+  const rows = state.maze?.rows || GRID.ROWS;
+  const cell = Math.max(1, Math.min(rect.width / cols, rect.height / rows));
+  const boardWidth = Math.max(1, Math.floor(cols * cell));
+  const boardHeight = Math.max(1, Math.floor(rows * cell));
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const target = Math.floor(size * dpr);
+  const targetW = Math.floor(boardWidth * dpr);
+  const targetH = Math.floor(boardHeight * dpr);
 
-  if (canvas.width !== target || canvas.height !== target) {
-    canvas.width = target;
-    canvas.height = target;
+  canvas.style.width = `${boardWidth}px`;
+  canvas.style.height = `${boardHeight}px`;
+
+  if (canvas.width !== targetW || canvas.height !== targetH) {
+    canvas.width = targetW;
+    canvas.height = targetH;
   }
 
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  state.boardPx = size;
+  state.boardWidth = boardWidth;
+  state.boardHeight = boardHeight;
+  state.boardPx = Math.min(boardWidth, boardHeight);
 }
 
 function updateHud() {
@@ -258,6 +302,7 @@ function advanceLevel() {
   state.awaitingLevelStart = prefs.pauseAtLevelStart;
   state.overdriveMaxMs = getOverdriveDurationMs(state.level);
   state.maze = createMaze(state.level, undefined, getMazeOptions());
+  syncCanvasSize();
   state.input?.clearBuffer();
   resetSpecialPillsForLevel();
   resetPositions();
@@ -276,6 +321,7 @@ function restartGame() {
   state.overdriveMaxMs = getOverdriveDurationMs(1);
   state.slowdownMs = 0;
   state.maze = createMaze(1, undefined, getMazeOptions());
+  syncCanvasSize();
   state.input?.clearBuffer();
   resetSpecialPillsForLevel();
   resetPositions();
@@ -580,14 +626,26 @@ function syncCustomGridVisibility(isCustom) {
 }
 
 function syncPrefsModalInputs() {
+  const mobile = isMobileDevice();
+  if (mobile && !GRID.PRESETS.includes(prefs.gridSize)) {
+    prefs.gridSize = GRID.COLS;
+  }
+  if (prefsUi.gridCustomOption && prefsUi.gridSelect) {
+    if (mobile) {
+      prefsUi.gridCustomOption.remove();
+    } else if (!prefsUi.gridCustomOption.isConnected) {
+      prefsUi.gridSelect.appendChild(prefsUi.gridCustomOption);
+    }
+  }
+
   const isPreset = GRID.PRESETS.includes(prefs.gridSize);
   if (prefsUi.gridSelect) {
-    prefsUi.gridSelect.value = isPreset ? String(prefs.gridSize) : 'custom';
+    prefsUi.gridSelect.value = isPreset || mobile ? String(prefs.gridSize) : 'custom';
   }
   if (prefsUi.gridCustomInput) {
     prefsUi.gridCustomInput.value = String(prefs.gridSize);
   }
-  syncCustomGridVisibility(!isPreset);
+  syncCustomGridVisibility(!mobile && !isPreset);
   if (prefsUi.livesSelect) prefsUi.livesSelect.value = String(prefs.startingLives);
   setToggleState(prefsUi.soundEnabled, prefs.soundEnabled);
   const volumePct = Math.round(prefs.soundVolume * 100);
@@ -611,7 +669,7 @@ function openPrefsModal() {
 }
 
 function onGridSelectChange() {
-  const isCustom = prefsUi.gridSelect?.value === 'custom';
+  const isCustom = !isMobileDevice() && prefsUi.gridSelect?.value === 'custom';
   syncCustomGridVisibility(isCustom);
   if (isCustom && prefsUi.gridCustomInput) {
     if (!prefsUi.gridCustomInput.value) {
@@ -628,7 +686,7 @@ function closePrefsModal() {
 }
 
 function applyPrefs() {
-  if (prefsUi.gridSelect?.value === 'custom') {
+  if (!isMobileDevice() && prefsUi.gridSelect?.value === 'custom') {
     const rawText = prefsUi.gridCustomInput?.value?.trim() ?? '';
     const rawCustom = rawText !== '' ? Number(rawText) : NaN;
     prefs.gridSize = normalizeOddSize(rawCustom, prefs.gridSize);
@@ -803,7 +861,7 @@ function init() {
   if (!canvas || !ctx) return;
   syncCanvasSize();
   window.addEventListener('keydown', onGlobalKeyDown);
-  state.input = createInput(canvas, {
+  state.input = createInput(gameShell ?? canvas, {
     onTogglePause: () => {
       if (state.gameOver || state.levelClearMs > 0 || isPrefsOpen()) return;
       if (state.paused) {

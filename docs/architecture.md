@@ -172,3 +172,9 @@ At every tile center, each active ghost queries `maze.getValidDirections(tileX, 
   - `R`, `Ctrl+R`, `Cmd+R`: Restarts the game anytime during play, pause, or game over (ignored when Settings is open).
   - `Ctrl+S`, `Cmd+S`, `O`: Toggles Settings open or closed anytime.
   - Plain `S`: Toggles Settings open or closed when Settings is open, paused (including `LEVEL READY`), or game over, while remaining bound to WASD Down during active gameplay.
+
+## 11. Mobile Auto-Fit Maze & Touch UX (`v1.2.2`)
+
+- **Rectangular Auto-Fit (`src/main.js`, `src/maze.js`, `src/renderer.js`, `styles/main.css`):** On coarse-pointer mobile viewports, `.stage` flex-fills the remaining viewport height below the HUD, and `getMazeOptions()` scales the longer axis to the nearest odd integer (up to `55`) using the selected preset (`15`, `21`, or `25`) on the shorter axis. `syncCanvasSize()` and `renderer.js` size and draw separate `boardWidth × boardHeight` dimensions with square tiles.
+- **Custom Grid Disabled on Mobile (`src/main.js`):** `isMobileDevice()` hides and disables the `Custom...` option in `#pref-grid-size` and ignores `'custom'` in `applyPrefs()` so mobile users stay on the `15` / `21` / `25` density presets.
+- **Full-Pane Swipe & Touch Lock (`styles/main.css`, `src/input.js`, `src/main.js`):** `html, body` and `.game-shell` disable text selection, iOS callouts, and overscroll pull-to-refresh, while `createInput()` attaches to `.game-shell` (excluding `.hud`, `.modal-backdrop`, and form controls) and calls `preventDefault()` on active swipe `touchmove` events.

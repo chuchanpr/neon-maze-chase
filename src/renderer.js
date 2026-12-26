@@ -1,19 +1,19 @@
 import { COLORS, TIMINGS } from './config.js';
 import { PILL, TILE } from './maze.js';
 
-function renderGrid(ctx, size, cell, cols, rows, theme) {
+function renderGrid(ctx, width, height, cell, cols, rows, theme) {
   ctx.strokeStyle = theme.gridLine;
   ctx.lineWidth = 1;
   ctx.beginPath();
   for (let i = 1; i < cols; i += 1) {
     const x = Math.round(i * cell) + 0.5;
     ctx.moveTo(x, 0);
-    ctx.lineTo(x, size);
+    ctx.lineTo(x, height);
   }
   for (let j = 1; j < rows; j += 1) {
     const y = Math.round(j * cell) + 0.5;
     ctx.moveTo(0, y);
-    ctx.lineTo(size, y);
+    ctx.lineTo(width, y);
   }
   ctx.stroke();
 }
@@ -338,35 +338,37 @@ function renderGhosts(ctx, ghosts, cell, overdriveMs, slowdownMs, elapsedSec, th
   }
 }
 
-function renderOverlay(ctx, size, title, color, subtitle, theme, fontFamily) {
+function renderOverlay(ctx, width, height, title, color, subtitle, theme, fontFamily) {
+  const minDim = Math.min(width, height);
   ctx.fillStyle = theme.overlayBg;
-  ctx.fillRect(0, 0, size, size);
+  ctx.fillRect(0, 0, width, height);
 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = color;
-  ctx.font = `700 ${Math.max(18, Math.round(size * 0.055))}px ${fontFamily}`;
-  ctx.fillText(title, size / 2, subtitle ? size / 2 - size * 0.04 : size / 2);
+  ctx.font = `700 ${Math.max(18, Math.round(minDim * 0.055))}px ${fontFamily}`;
+  ctx.fillText(title, width / 2, subtitle ? height / 2 - minDim * 0.04 : height / 2);
 
   if (subtitle) {
     ctx.fillStyle = theme.text;
-    ctx.font = `600 ${Math.max(11, Math.round(size * 0.024))}px ${fontFamily}`;
-    ctx.fillText(subtitle, size / 2, size / 2 + size * 0.045);
+    ctx.font = `600 ${Math.max(11, Math.round(minDim * 0.024))}px ${fontFamily}`;
+    ctx.fillText(subtitle, width / 2, height / 2 + minDim * 0.045);
   }
 }
 
 export function createRenderer(ctx) {
   function render(state) {
     if (!ctx) return;
-    const size = state.boardPx;
-    const cell = size / state.maze.cols;
+    const width = state.boardWidth ?? state.boardPx;
+    const height = state.boardHeight ?? state.boardPx;
+    const cell = Math.min(width / state.maze.cols, height / state.maze.rows);
     const theme = state.theme;
     const fontFamily = state.fontFamily || 'ui-monospace, monospace';
 
     ctx.fillStyle = theme.bg;
-    ctx.fillRect(0, 0, size, size);
+    ctx.fillRect(0, 0, width, height);
 
-    renderGrid(ctx, size, cell, state.maze.cols, state.maze.rows, theme);
+    renderGrid(ctx, width, height, cell, state.maze.cols, state.maze.rows, theme);
     renderMaze(ctx, state.maze, cell);
     renderWarpPortals(ctx, state.maze, cell, state.elapsedSec);
     renderPills(ctx, state.maze, cell, state.elapsedSec, state.specialPills, theme, fontFamily);
@@ -396,7 +398,8 @@ export function createRenderer(ctx) {
     if (state.gameOver) {
       renderOverlay(
         ctx,
-        size,
+        width,
+        height,
         'GAME OVER',
         COLORS.GHOST_CIPHER,
         'PRESS ENTER / SPACE OR TAP TO RESTART',
@@ -407,12 +410,13 @@ export function createRenderer(ctx) {
       const subtitle = state.levelClearBonusLife
         ? `+1 BONUS LIFE — LEVEL ${state.level + 1} INCOMING...`
         : `LEVEL ${state.level + 1} INCOMING...`;
-      renderOverlay(ctx, size, 'LEVEL CLEAR', COLORS.PILL_BONUS, subtitle, theme, fontFamily);
+      renderOverlay(ctx, width, height, 'LEVEL CLEAR', COLORS.PILL_BONUS, subtitle, theme, fontFamily);
     } else if (state.paused) {
       if (state.awaitingLevelStart) {
         renderOverlay(
           ctx,
-          size,
+          width,
+          height,
           `LEVEL ${state.level} READY`,
           theme.accent,
           'PRESS SPACE, TAP, OR MOVE TO START',
@@ -422,7 +426,8 @@ export function createRenderer(ctx) {
       } else {
         renderOverlay(
           ctx,
-          size,
+          width,
+          height,
           'PAUSED',
           theme.accent,
           'PRESS P, SPACE, OR CLICK TO RESUME',

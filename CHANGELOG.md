@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.2.2] - 2026-12-26
+
+### Fixed
+- **Mobile Auto-Fit Maze & Touch UX (`index.html`, `styles/main.css`, `src/input.js`, `src/maze.js`, `src/renderer.js`, `src/main.js`):** Fitted the maze to the available mobile browser pane by computing aspect-matched odd `(cols, rows)` dimensions from the selected preset (`15`, `21`, or `25`), added `viewport-fit=cover` safe-area padding, locked text selection and pull-to-refresh (`overscroll-behavior: none`, `user-select: none`, `touch-action: none`), moved swipe listeners to `.game-shell` (ignoring HUD/modal targets) so swipes anywhere in the pane register, and hid/disabled the `Custom...` grid size option on mobile devices.
+
 ## [1.2.1] - 2026-12-26
 
 ### Added
