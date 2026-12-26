@@ -23,3 +23,20 @@ Future gameplay and layout improvements parked for upcoming releases.
 ## 4. Font Text Support
 
 - Add support for font text.
+
+## 5. Setting Modal
+
+- Add a gear icon to the title.
+- Organize into sections for settings:
+  - Themes
+  - Audio/Video Controls
+  - Game preferences
+- Give each setting an icon (show the icons in the plan).
+
+## 6. Hero Immunity in Ghost House
+
+- Allow user preference to toggle hero immunity while in the ghost house.
+
+## 7. Pass Through Ghost House
+
+- Allow user preference to toggle allowing the hero to pass through the ghost house.
