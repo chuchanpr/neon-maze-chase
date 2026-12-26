@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-26
+
+### Added
+- **Font Text Support (`index.html`, `styles/main.css`, `src/config.js`, `src/main.js`, `src/renderer.js`):** Added a session-scoped `FONT` selector in Settings (`Monospace`, `Sans-Serif`, `Serif`, `System UI`) applied via `--font-family` to both HUD/UI typography and Canvas `ctx.font` rendering.
+- **Hero Immunity in Ghost House (`index.html`, `src/main.js`, `src/renderer.js`):** Added a session-scoped `HERO IMMUNITY IN GHOST HOUSE` toggle in Settings (default `OFF`). When enabled, Pulse cannot lose a life to non-vulnerable ghosts while on a ghost house (`TILE.HUB`) tile and displays a dashed protective ring, while still able to consume vulnerable ghosts.
+- **Mouse Click Pause / Resume (`src/input.js`, `src/main.js`, `src/renderer.js`):** Clicking anywhere on the game canvas during active gameplay now toggles pause/resume (ignoring touch swipes and respecting open Settings or Level Clear states).
+
 ## [1.1.0] - 2026-12-26
 
 ### Added

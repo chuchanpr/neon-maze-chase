@@ -97,7 +97,7 @@ function isSpecialExpiring(remainingMs, elapsedSec) {
   );
 }
 
-function renderPills(ctx, maze, cell, elapsedSec, specialPills, theme) {
+function renderPills(ctx, maze, cell, elapsedSec, specialPills, theme, fontFamily) {
   const pulse = 0.82 + 0.18 * Math.sin(elapsedSec * 5);
 
   for (let y = 0; y < maze.rows; y += 1) {
@@ -161,7 +161,7 @@ function renderPills(ctx, maze, cell, elapsedSec, specialPills, theme) {
         ctx.fillStyle = COLORS.PILL_LIFE;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.font = `700 ${Math.max(8, Math.round(cell * 0.34))}px ui-monospace, monospace`;
+        ctx.font = `700 ${Math.max(8, Math.round(cell * 0.34))}px ${fontFamily}`;
         ctx.fillText('+1', cx, cy + 0.5);
       } else if (pill === PILL.SLOWDOWN) {
         if (isSpecialExpiring(specialPills?.slowdownRemainingMs ?? 0, elapsedSec)) continue;
@@ -177,14 +177,22 @@ function renderPills(ctx, maze, cell, elapsedSec, specialPills, theme) {
         ctx.fillStyle = COLORS.PILL_SLOWDOWN;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.font = `700 ${Math.max(7, Math.round(cell * 0.28))}px ui-monospace, monospace`;
+        ctx.font = `700 ${Math.max(7, Math.round(cell * 0.28))}px ${fontFamily}`;
         ctx.fillText('zzz', cx, cy + 0.5);
       }
     }
   }
 }
 
-function renderHero(ctx, hero, cell, elapsedSec, heroResumeAnimMs = 0, highlighted = false) {
+function renderHero(
+  ctx,
+  hero,
+  cell,
+  elapsedSec,
+  heroResumeAnimMs = 0,
+  highlighted = false,
+  houseImmune = false
+) {
   const heroX = (hero.x + 0.5) * cell;
   const heroY = (hero.y + 0.5) * cell;
   const baseRadius = Math.max(4, cell * 0.32 * (0.9 + 0.1 * Math.sin(elapsedSec * 6)));
@@ -212,6 +220,17 @@ function renderHero(ctx, hero, cell, elapsedSec, heroResumeAnimMs = 0, highlight
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.arc(heroX, heroY, baseRadius * (1.8 + 0.6 * t), 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  if (houseImmune && !highlighted) {
+    ctx.save();
+    ctx.strokeStyle = COLORS.PILL_LIFE;
+    ctx.lineWidth = 1.75;
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath();
+    ctx.arc(heroX, heroY, baseRadius * 1.45, 0, Math.PI * 2);
     ctx.stroke();
     ctx.restore();
   }
@@ -246,7 +265,7 @@ function renderHero(ctx, hero, cell, elapsedSec, heroResumeAnimMs = 0, highlight
   ctx.fill();
 }
 
-function renderGhosts(ctx, ghosts, cell, overdriveMs, slowdownMs, elapsedSec, theme) {
+function renderGhosts(ctx, ghosts, cell, overdriveMs, slowdownMs, elapsedSec, theme, fontFamily) {
   const isWarning = overdriveMs > 0 && overdriveMs <= TIMINGS.POWER_PILL_WARNING_MS;
   const flickerAlt = isWarning && Math.floor(elapsedSec * 12) % 2 === 1;
 
@@ -312,26 +331,26 @@ function renderGhosts(ctx, ghosts, cell, overdriveMs, slowdownMs, elapsedSec, th
       ctx.fillStyle = COLORS.PILL_SLOWDOWN;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'bottom';
-      ctx.font = `700 ${Math.max(8, Math.round(cell * 0.32))}px ui-monospace, monospace`;
+      ctx.font = `700 ${Math.max(8, Math.round(cell * 0.32))}px ${fontFamily}`;
       ctx.fillText('z', gx + radius * 0.85, gy - radius * 0.65 + floatY);
     }
     ctx.restore();
   }
 }
 
-function renderOverlay(ctx, size, title, color, subtitle, theme) {
+function renderOverlay(ctx, size, title, color, subtitle, theme, fontFamily) {
   ctx.fillStyle = theme.overlayBg;
   ctx.fillRect(0, 0, size, size);
 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = color;
-  ctx.font = `700 ${Math.max(18, Math.round(size * 0.055))}px ui-monospace, monospace`;
+  ctx.font = `700 ${Math.max(18, Math.round(size * 0.055))}px ${fontFamily}`;
   ctx.fillText(title, size / 2, subtitle ? size / 2 - size * 0.04 : size / 2);
 
   if (subtitle) {
     ctx.fillStyle = theme.text;
-    ctx.font = `600 ${Math.max(11, Math.round(size * 0.024))}px ui-monospace, monospace`;
+    ctx.font = `600 ${Math.max(11, Math.round(size * 0.024))}px ${fontFamily}`;
     ctx.fillText(subtitle, size / 2, size / 2 + size * 0.045);
   }
 }
@@ -342,6 +361,7 @@ export function createRenderer(ctx) {
     const size = state.boardPx;
     const cell = size / state.maze.cols;
     const theme = state.theme;
+    const fontFamily = state.fontFamily || 'ui-monospace, monospace';
 
     ctx.fillStyle = theme.bg;
     ctx.fillRect(0, 0, size, size);
@@ -349,10 +369,18 @@ export function createRenderer(ctx) {
     renderGrid(ctx, size, cell, state.maze.cols, state.maze.rows, theme);
     renderMaze(ctx, state.maze, cell);
     renderWarpPortals(ctx, state.maze, cell, state.elapsedSec);
-    renderPills(ctx, state.maze, cell, state.elapsedSec, state.specialPills, theme);
+    renderPills(ctx, state.maze, cell, state.elapsedSec, state.specialPills, theme, fontFamily);
 
     if (!state.paused) {
-      renderHero(ctx, state.hero, cell, state.elapsedSec, state.heroResumeAnimMs, false);
+      renderHero(
+        ctx,
+        state.hero,
+        cell,
+        state.elapsedSec,
+        state.heroResumeAnimMs,
+        false,
+        Boolean(state.heroHouseImmune)
+      );
       renderGhosts(
         ctx,
         state.ghosts,
@@ -360,7 +388,8 @@ export function createRenderer(ctx) {
         state.overdriveMs,
         state.slowdownMs,
         state.elapsedSec,
-        theme
+        theme,
+        fontFamily
       );
     }
 
@@ -371,13 +400,14 @@ export function createRenderer(ctx) {
         'GAME OVER',
         COLORS.GHOST_CIPHER,
         'PRESS ENTER / SPACE OR TAP TO RESTART',
-        theme
+        theme,
+        fontFamily
       );
     } else if (state.levelClearMs > 0) {
       const subtitle = state.levelClearBonusLife
         ? `+1 BONUS LIFE — LEVEL ${state.level + 1} INCOMING...`
         : `LEVEL ${state.level + 1} INCOMING...`;
-      renderOverlay(ctx, size, 'LEVEL CLEAR', COLORS.PILL_BONUS, subtitle, theme);
+      renderOverlay(ctx, size, 'LEVEL CLEAR', COLORS.PILL_BONUS, subtitle, theme, fontFamily);
     } else if (state.paused) {
       if (state.awaitingLevelStart) {
         renderOverlay(
@@ -386,12 +416,21 @@ export function createRenderer(ctx) {
           `LEVEL ${state.level} READY`,
           theme.accent,
           'PRESS SPACE, TAP, OR MOVE TO START',
-          theme
+          theme,
+          fontFamily
         );
       } else {
-        renderOverlay(ctx, size, 'PAUSED', theme.accent, 'PRESS P OR SPACE TO RESUME', theme);
+        renderOverlay(
+          ctx,
+          size,
+          'PAUSED',
+          theme.accent,
+          'PRESS P, SPACE, OR CLICK TO RESUME',
+          theme,
+          fontFamily
+        );
       }
-      renderHero(ctx, state.hero, cell, state.elapsedSec, 0, true);
+      renderHero(ctx, state.hero, cell, state.elapsedSec, 0, true, false);
     }
   }
 

@@ -157,3 +157,9 @@ At every tile center, each active ghost queries `maze.getValidDirections(tileX, 
   2. On merge to `main`, `release.yml` reads `VERSION`, verifies `CHANGELOG.md`, skips if tag `vX.Y.Z` already exists, and otherwise creates the annotated tag and GitHub Release (`created == 'true'`).
   3. Only when `needs.release.outputs.created == 'true'` does `deploy-pages` package the static site (`actions/upload-pages-artifact`) and deploy to GitHub Pages (`actions/deploy-pages`, `build_type: workflow`). PRs with `Release Required: No` do not redeploy GitHub Pages.
 - **Branch Protection:** `main` requires 1 approving review (`dismiss_stale_reviews: true`), passing `lint` and `secret-scan` checks, owner-only admin bypass (`enforce_admins: false`), and allows external fork PRs.
+
+## 9. Font Selection, Ghost House Immunity & Click Pause (`v1.2.0`)
+
+- **Font Text Support (`src/config.js`, `styles/main.css`, `src/main.js`, `src/renderer.js`):** `FONT_PRESETS` defines four CSP-safe system font stacks (`monospace`, `sans-serif`, `serif`, `system-ui`). Selecting a font updates `--font-family` on `document.documentElement` (HUD/modals) and `state.fontFamily` (Canvas `ctx.font` labels and overlays).
+- **Hero Immunity in Ghost House (`src/main.js`, `src/renderer.js`):** `prefs.heroHouseImmunity` (default `false`) prevents non-vulnerable ghosts from taking a life while Pulse's rounded coordinates are on a `TILE.HUB` tile, rendering a dashed green shield ring around Pulse while still allowing vulnerable ghosts to be eaten.
+- **Mouse Click Pause / Resume (`src/input.js`, `src/main.js`):** Clicking the game canvas during active gameplay toggles `state.paused` (ignoring touch swipes within `350ms` via `wasRecentSwipe()`, open Settings, and Level Clear transitions).
