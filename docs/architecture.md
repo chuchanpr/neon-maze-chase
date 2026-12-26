@@ -25,6 +25,7 @@
 - **`src/renderer.js`**: HTML5 Canvas 2D drawing for the grid, maze walls, warp portals, pills, hero, ghosts, and overlays (`PAUSED`, `LEVEL CLEAR`, `GAME OVER`).
 - **`src/audio.js`**: Zero-asset Web Audio API synthesizer for standard and special pill sound effects.
 - **`src/theme.js`**: Session-scoped theme engine supporting System (`prefers-color-scheme`), curated Light/Dark presets, and custom background/text colors.
+- **`src/theme-preview.js`**: Miniature maze Canvas 2D renderer for the live theme preview panel inside the Settings modal.
 - **`src/storage.js`**: Browser cookie persistence (`nmc_high_score`) with dynamic path scoping and strict integer validation.
 
 ---

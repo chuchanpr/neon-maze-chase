@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.2.3] - 2026-12-27
+
+### Added
+- **Live Theme Preview Panel (`index.html`, `styles/main.css`, `src/theme-preview.js`, `src/main.js`):** Added a compact live preview panel immediately below the theme controls in Settings, displaying a miniature neon maze, Pulse, a ghost, standard and power pills, sample HUD indicators (`SCORE`, `LEVEL`, `LIVES`), and an overlaid mini settings dialogue card that updates instantly on any Appearance, Theme, Font, Background, or Text Color change without requiring Apply & Restart.
+
 ## [1.2.2] - 2026-12-26
 
 ### Fixed
