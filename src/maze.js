@@ -23,10 +23,10 @@ export const DIRECTIONS = Object.freeze([
   Object.freeze({ name: 'RIGHT', dx: 1, dy: 0 }),
 ]);
 
-export function normalizeOddSize(value, fallback) {
+export function normalizeOddSize(value, fallback, maxSize = GRID.MAX_CUSTOM_SIZE) {
   const n = Number.isFinite(value) ? Math.floor(value) : fallback;
-  const clamped = Math.max(GRID.MIN_CUSTOM_SIZE, Math.min(GRID.MAX_CUSTOM_SIZE, n));
-  return clamped % 2 === 1 ? clamped : Math.min(GRID.MAX_CUSTOM_SIZE, clamped + 1);
+  const clamped = Math.max(GRID.MIN_CUSTOM_SIZE, Math.min(maxSize, n));
+  return clamped % 2 === 1 ? clamped : Math.min(maxSize, clamped + 1);
 }
 
 function computeMazeLayout(cols, rows) {
@@ -331,8 +331,9 @@ function placePills(grid, cols, rows, rand, layout, options = {}) {
 }
 
 export function createMaze(level = 1, seed, options = {}) {
-  const cols = normalizeOddSize(options.cols, GRID.COLS);
-  const rows = normalizeOddSize(options.rows, GRID.ROWS);
+  const maxSize = Number.isFinite(options.maxSize) ? options.maxSize : GRID.MAX_CUSTOM_SIZE;
+  const cols = normalizeOddSize(options.cols, GRID.COLS, maxSize);
+  const rows = normalizeOddSize(options.rows, GRID.ROWS, maxSize);
   const layout = computeMazeLayout(cols, rows);
   const baseSeed = seed !== undefined
     ? seed >>> 0

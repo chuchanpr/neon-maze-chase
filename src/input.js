@@ -61,6 +61,8 @@ export function createInput(
   }
 
   function onTouchStart(event) {
+    if (typeof isBlocked === 'function' && isBlocked()) return;
+    if (event.target?.closest?.('.hud, .modal-backdrop, button, input, select')) return;
     if (activeTouchId !== null || event.changedTouches.length === 0) return;
     const touch = event.changedTouches[0];
     activeTouchId = touch.identifier;
@@ -70,6 +72,7 @@ export function createInput(
 
   function onTouchMove(event) {
     if (activeTouchId === null) return;
+    if (event.cancelable) event.preventDefault();
     for (const touch of event.changedTouches) {
       if (touch.identifier !== activeTouchId) continue;
 
@@ -106,7 +109,7 @@ export function createInput(
   window.addEventListener('keydown', onKeyDown);
   if (target) {
     target.addEventListener('touchstart', onTouchStart, { passive: true });
-    target.addEventListener('touchmove', onTouchMove, { passive: true });
+    target.addEventListener('touchmove', onTouchMove, { passive: false });
     target.addEventListener('touchend', onTouchEnd, { passive: true });
     target.addEventListener('touchcancel', onTouchEnd, { passive: true });
   }
