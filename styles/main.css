@@ -31,7 +31,6 @@ body {
   color: var(--text);
   font-family: var(--font-family);
   user-select: none;
-  -webkit-user-select: none;
   -webkit-touch-callout: none;
 }
 
@@ -399,7 +398,6 @@ body {
   font: inherit;
   font-size: 0.85rem;
   user-select: text;
-  -webkit-user-select: text;
 }
 
 .prefs-status {
