@@ -17,40 +17,18 @@ Future gameplay and layout improvements parked for upcoming releases.
 
 - Add support for font text.
 
-## 4. Setting Modal
-
-- Add a gear icon to the title.
-- Organize into sections for settings:
-  - Themes
-  - Audio/Video Controls
-  - Game preferences
-- Give each setting an icon (show the icons in the plan).
-- Replace checkboxes with on/off buttons (show during plan).
-- Add a label to indicate the default value for each setting.
-- Add a Reset to Default button (must not clear the high score).
-
-## 5. Hero Immunity in Ghost House
+## 4. Hero Immunity in Ghost House
 
 - Allow user preference to toggle hero immunity while in the ghost house.
 
-## 6. Pass Through Ghost House
+## 5. Pass Through Ghost House
 
 - Allow user preference to toggle allowing the hero to pass through the ghost house.
 
-## 7. Restart Game
-
-- Allow restarting the game:
-  - Resets the score to `0`, level to `1`, and lives to the original lives allowed (per user preference or default).
-
-## 8. Slowdown Pill
-
-- Add a new slowdown pill that slows down the ghosts for `8` seconds.
-- Icon: `zzz` inside an enclosed circle.
-
-## 9. Game Logo & Favicon
+## 6. Game Logo & Favicon
 
 - Add a custom logo (user to design) to the game and as the favicon.
 
-## 10. Mouse Click Pause / Resume
+## 7. Mouse Click Pause / Resume
 
 - Register a mouse click to toggle pause/resume.

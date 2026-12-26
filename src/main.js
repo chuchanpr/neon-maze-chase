@@ -20,6 +20,7 @@ const hud = {
   overdriveFill: document.getElementById('overdrive-fill'),
   soundToggle: document.getElementById('btn-sound-toggle'),
   volumeSlider: document.getElementById('hud-volume'),
+  restartBtn: document.getElementById('btn-restart'),
 };
 
 const prefsUi = {
@@ -41,11 +42,12 @@ const prefsUi = {
   colorTextInput: document.getElementById('pref-color-text'),
   clearBtn: document.getElementById('btn-clear-high-score'),
   status: document.getElementById('prefs-status'),
+  resetBtn: document.getElementById('btn-prefs-reset'),
   cancelBtn: document.getElementById('btn-prefs-cancel'),
   applyBtn: document.getElementById('btn-prefs-apply'),
 };
 
-const prefs = {
+const DEFAULT_PREFS = Object.freeze({
   gridSize: GRID.COLS,
   startingLives: SCORING.INITIAL_LIVES,
   soundEnabled: AUDIO.DEFAULT_ENABLED,
@@ -53,7 +55,9 @@ const prefs = {
   immunityPillAffectsHouse: true,
   randomizePowerPills: false,
   pauseAtLevelStart: true,
-};
+});
+
+const prefs = { ...DEFAULT_PREFS };
 
 const audio = createAudioEngine({
   enabled: prefs.soundEnabled,
@@ -101,6 +105,14 @@ const lifePill = {
   spawnedThisLevel: false,
 };
 
+const slowdownPill = {
+  active: false,
+  x: 0,
+  y: 0,
+  remainingMs: 0,
+  cooldownMs: randomRangeMs(TIMINGS.SLOWDOWN_SPAWN_MIN_MS, TIMINGS.SLOWDOWN_SPAWN_MAX_MS),
+};
+
 const state = {
   score: 0,
   highScore: loadHighScore(),
@@ -114,13 +126,14 @@ const state = {
   levelClearBonusLife: false,
   overdriveMs: 0,
   overdriveMaxMs: getOverdriveDurationMs(1),
+  slowdownMs: 0,
   ghostComboIndex: 0,
   elapsedSec: 0,
   boardPx: GRID.LOGICAL_SIZE,
   maze: initialMaze,
   hero: createHero(initialMaze.heroSpawn),
   ghosts: createGhostGang(initialMaze.ghostHub),
-  specialPills: { starRemainingMs: 0, lifeRemainingMs: 0 },
+  specialPills: { starRemainingMs: 0, lifeRemainingMs: 0, slowdownRemainingMs: 0 },
   theme: null,
   input: null,
 };
@@ -158,8 +171,16 @@ function resetSpecialPillsForLevel() {
   lifePill.cooldownMs = randomRangeMs(TIMINGS.LIFE_SPAWN_MIN_MS, TIMINGS.LIFE_SPAWN_MAX_MS);
   lifePill.spawnedThisLevel = false;
 
+  slowdownPill.active = false;
+  slowdownPill.remainingMs = 0;
+  slowdownPill.cooldownMs = randomRangeMs(
+    TIMINGS.SLOWDOWN_SPAWN_MIN_MS,
+    TIMINGS.SLOWDOWN_SPAWN_MAX_MS
+  );
+
   state.specialPills.starRemainingMs = 0;
   state.specialPills.lifeRemainingMs = 0;
+  state.specialPills.slowdownRemainingMs = 0;
 }
 
 function syncCanvasSize() {
@@ -208,6 +229,7 @@ function addScore(delta) {
 
 function resetPositions() {
   state.overdriveMs = 0;
+  state.slowdownMs = 0;
   state.ghostComboIndex = 0;
   state.hero.reset(state.maze.heroSpawn);
   for (const ghost of state.ghosts) {
@@ -245,6 +267,7 @@ function restartGame() {
   state.levelClearMs = 0;
   state.levelClearBonusLife = false;
   state.overdriveMaxMs = getOverdriveDurationMs(1);
+  state.slowdownMs = 0;
   state.maze = createMaze(1, undefined, getMazeOptions());
   state.input?.clearBuffer();
   resetSpecialPillsForLevel();
@@ -324,8 +347,32 @@ function updateSpecialPills(dtMs) {
     }
   }
 
+  if (slowdownPill.active) {
+    slowdownPill.remainingMs = Math.max(0, slowdownPill.remainingMs - dtMs);
+    if (slowdownPill.remainingMs === 0) {
+      state.maze.clearPillAt(slowdownPill.x, slowdownPill.y, PILL.SLOWDOWN);
+      slowdownPill.active = false;
+      slowdownPill.cooldownMs = randomRangeMs(
+        TIMINGS.SLOWDOWN_SPAWN_MIN_MS,
+        TIMINGS.SLOWDOWN_SPAWN_MAX_MS
+      );
+    }
+  } else {
+    slowdownPill.cooldownMs = Math.max(0, slowdownPill.cooldownMs - dtMs);
+    if (slowdownPill.cooldownMs === 0) {
+      const pos = state.maze.placeSpecialPill(PILL.SLOWDOWN);
+      if (pos) {
+        slowdownPill.active = true;
+        slowdownPill.x = pos.x;
+        slowdownPill.y = pos.y;
+        slowdownPill.remainingMs = TIMINGS.SPECIAL_PILL_DURATION_MS;
+      }
+    }
+  }
+
   state.specialPills.starRemainingMs = starPill.active ? starPill.remainingMs : 0;
   state.specialPills.lifeRemainingMs = lifePill.active ? lifePill.remainingMs : 0;
+  state.specialPills.slowdownRemainingMs = slowdownPill.active ? slowdownPill.remainingMs : 0;
 }
 
 function update(dt) {
@@ -352,6 +399,9 @@ function update(dt) {
         ghost.setVulnerable(false);
       }
     }
+  }
+  if (state.slowdownMs > 0) {
+    state.slowdownMs = Math.max(0, state.slowdownMs - dtMs);
   }
 
   updateSpecialPills(dtMs);
@@ -383,8 +433,20 @@ function update(dt) {
     lifePill.remainingMs = 0;
     state.specialPills.lifeRemainingMs = 0;
   }
+  if (result.consumedPill === PILL.SLOWDOWN) {
+    slowdownPill.active = false;
+    slowdownPill.remainingMs = 0;
+    slowdownPill.cooldownMs = randomRangeMs(
+      TIMINGS.SLOWDOWN_SPAWN_MIN_MS,
+      TIMINGS.SLOWDOWN_SPAWN_MAX_MS
+    );
+    state.specialPills.slowdownRemainingMs = 0;
+  }
   if (result.extraLife) {
     state.lives = Math.min(SCORING.MAX_LIVES, state.lives + 1);
+  }
+  if (result.activatedSlowdown) {
+    state.slowdownMs = TIMINGS.SLOWDOWN_DURATION_MS;
   }
   if (result.activatedOverdrive) {
     const durationMs = getOverdriveDurationMs(state.level);
@@ -408,6 +470,7 @@ function update(dt) {
       state.levelClearBonusLife = true;
     }
     state.overdriveMs = 0;
+    state.slowdownMs = 0;
     state.ghostComboIndex = 0;
     for (const ghost of state.ghosts) {
       ghost.setVulnerable(false);
@@ -416,8 +479,9 @@ function update(dt) {
   }
 
   const cipher = state.ghosts[0];
+  const slowdownActive = state.slowdownMs > 0;
   for (const ghost of state.ghosts) {
-    ghost.update(dt, state.maze, state.hero, cipher, state.level);
+    ghost.update(dt, state.maze, state.hero, cipher, state.level, { slowdownActive });
   }
 
   handleGhostCollisions();
@@ -438,6 +502,22 @@ function tick(timestamp) {
   window.requestAnimationFrame(tick);
 }
 
+function setToggleState(button, enabled) {
+  if (!button) return;
+  const isOn = Boolean(enabled);
+  button.setAttribute('aria-checked', String(isOn));
+  button.textContent = isOn ? 'ON' : 'OFF';
+}
+
+function getToggleState(button) {
+  return button?.getAttribute('aria-checked') === 'true';
+}
+
+function onToggleButtonClick(event) {
+  const button = event.currentTarget;
+  setToggleState(button, !getToggleState(button));
+}
+
 function syncAudioUi() {
   const volumePct = Math.round(prefs.soundVolume * 100);
   if (hud.soundToggle) {
@@ -447,9 +527,7 @@ function syncAudioUi() {
   if (hud.volumeSlider) {
     hud.volumeSlider.value = String(volumePct);
   }
-  if (prefsUi.soundEnabled) {
-    prefsUi.soundEnabled.checked = prefs.soundEnabled;
-  }
+  setToggleState(prefsUi.soundEnabled, prefs.soundEnabled);
   if (prefsUi.soundVolume) {
     prefsUi.soundVolume.value = String(volumePct);
   }
@@ -484,10 +562,7 @@ function syncCustomGridVisibility(isCustom) {
   }
 }
 
-function openPrefsModal() {
-  if (!prefsUi.modal) return;
-  wasPausedBeforePrefs = state.paused;
-  if (!state.gameOver) state.paused = true;
+function syncPrefsModalInputs() {
   const isPreset = GRID.PRESETS.includes(prefs.gridSize);
   if (prefsUi.gridSelect) {
     prefsUi.gridSelect.value = isPreset ? String(prefs.gridSize) : 'custom';
@@ -497,16 +572,21 @@ function openPrefsModal() {
   }
   syncCustomGridVisibility(!isPreset);
   if (prefsUi.livesSelect) prefsUi.livesSelect.value = String(prefs.startingLives);
-  if (prefsUi.soundEnabled) prefsUi.soundEnabled.checked = prefs.soundEnabled;
+  setToggleState(prefsUi.soundEnabled, prefs.soundEnabled);
   const volumePct = Math.round(prefs.soundVolume * 100);
   if (prefsUi.soundVolume) prefsUi.soundVolume.value = String(volumePct);
   if (prefsUi.soundVolumeValue) prefsUi.soundVolumeValue.textContent = `${volumePct}%`;
-  if (prefsUi.immunityPill) prefsUi.immunityPill.checked = prefs.immunityPillAffectsHouse;
-  if (prefsUi.randomizePills) prefsUi.randomizePills.checked = prefs.randomizePowerPills;
-  if (prefsUi.pauseLevelStartCheckbox) {
-    prefsUi.pauseLevelStartCheckbox.checked = prefs.pauseAtLevelStart;
-  }
+  setToggleState(prefsUi.immunityPill, prefs.immunityPillAffectsHouse);
+  setToggleState(prefsUi.randomizePills, prefs.randomizePowerPills);
+  setToggleState(prefsUi.pauseLevelStartCheckbox, prefs.pauseAtLevelStart);
   syncThemeInputs();
+}
+
+function openPrefsModal() {
+  if (!prefsUi.modal) return;
+  wasPausedBeforePrefs = state.paused;
+  if (!state.gameOver) state.paused = true;
+  syncPrefsModalInputs();
   if (prefsUi.status) prefsUi.status.textContent = '';
   prefsUi.modal.hidden = false;
 }
@@ -548,7 +628,7 @@ function applyPrefs() {
     prefs.startingLives = chosenLives;
   }
   if (prefsUi.soundEnabled) {
-    prefs.soundEnabled = prefsUi.soundEnabled.checked;
+    prefs.soundEnabled = getToggleState(prefsUi.soundEnabled);
     audio.setEnabled(prefs.soundEnabled);
   }
   if (prefsUi.soundVolume) {
@@ -556,17 +636,28 @@ function applyPrefs() {
     audio.setVolume(prefs.soundVolume);
   }
   if (prefsUi.immunityPill) {
-    prefs.immunityPillAffectsHouse = prefsUi.immunityPill.checked;
+    prefs.immunityPillAffectsHouse = getToggleState(prefsUi.immunityPill);
   }
   if (prefsUi.randomizePills) {
-    prefs.randomizePowerPills = prefsUi.randomizePills.checked;
+    prefs.randomizePowerPills = getToggleState(prefsUi.randomizePills);
   }
   syncAudioUi();
   if (prefsUi.pauseLevelStartCheckbox) {
-    prefs.pauseAtLevelStart = prefsUi.pauseLevelStartCheckbox.checked;
+    prefs.pauseAtLevelStart = getToggleState(prefsUi.pauseLevelStartCheckbox);
   }
   if (prefsUi.modal) prefsUi.modal.hidden = true;
   restartGame();
+}
+
+function resetPrefsToDefault() {
+  Object.assign(prefs, DEFAULT_PREFS);
+  audio.setEnabled(prefs.soundEnabled);
+  audio.setVolume(prefs.soundVolume);
+  themeManager.setMode('system');
+  themeManager.setPreset('classic');
+  syncAudioUi();
+  syncPrefsModalInputs();
+  if (prefsUi.status) prefsUi.status.textContent = 'Defaults restored (high score kept)';
 }
 
 function onThemeModeChange() {
@@ -662,13 +753,19 @@ function init() {
   canvas.addEventListener('click', onCanvasTap);
   hud.soundToggle?.addEventListener('click', onHudSoundToggle);
   hud.volumeSlider?.addEventListener('input', onHudVolumeInput);
+  hud.restartBtn?.addEventListener('click', restartGame);
   prefsUi.openBtn?.addEventListener('click', openPrefsModal);
   prefsUi.gridSelect?.addEventListener('change', onGridSelectChange);
+  prefsUi.soundEnabled?.addEventListener('click', onToggleButtonClick);
   prefsUi.soundVolume?.addEventListener('input', onModalVolumeInput);
+  prefsUi.immunityPill?.addEventListener('click', onToggleButtonClick);
+  prefsUi.randomizePills?.addEventListener('click', onToggleButtonClick);
+  prefsUi.pauseLevelStartCheckbox?.addEventListener('click', onToggleButtonClick);
   prefsUi.themeModeSelect?.addEventListener('change', onThemeModeChange);
   prefsUi.themePresetSelect?.addEventListener('change', onThemePresetChange);
   prefsUi.colorBgInput?.addEventListener('input', onCustomColorInput);
   prefsUi.colorTextInput?.addEventListener('input', onCustomColorInput);
+  prefsUi.resetBtn?.addEventListener('click', resetPrefsToDefault);
   prefsUi.cancelBtn?.addEventListener('click', closePrefsModal);
   prefsUi.applyBtn?.addEventListener('click', applyPrefs);
   prefsUi.clearBtn?.addEventListener('click', onClearHighScore);

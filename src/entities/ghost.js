@@ -250,7 +250,7 @@ function createGhost(def, ghostHub) {
     }
   }
 
-  function update(dt, maze, hero, cipherGhost, level = 1) {
+  function update(dt, maze, hero, cipherGhost, level = 1, { slowdownActive = false } = {}) {
     if (state.mode === 'waiting' || state.mode === 'cooldown') {
       state.waitMs = Math.max(0, state.waitMs - dt * 1000);
       if (state.waitMs === 0) {
@@ -269,6 +269,8 @@ function createGhost(def, ghostHub) {
       speed = baseSpeed * SPEEDS.GHOST_RETURN_MULTIPLIER;
     } else if (state.vulnerable) {
       speed = baseSpeed * SPEEDS.GHOST_VULNERABLE_MULTIPLIER;
+    } else if (slowdownActive) {
+      speed = baseSpeed * SPEEDS.GHOST_SLOWDOWN_MULTIPLIER;
     }
     const spawn = getSpawnPosition(maze.ghostHub, def.hubOffset);
     let remaining = speed * dt;

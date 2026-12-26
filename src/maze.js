@@ -13,6 +13,7 @@ export const PILL = Object.freeze({
   BONUS: 3,
   STAR: 4,
   LIFE: 5,
+  SLOWDOWN: 6,
 });
 
 export const DIRECTIONS = Object.freeze([

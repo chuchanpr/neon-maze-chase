@@ -208,7 +208,7 @@ body {
 }
 
 .modal-panel {
-  width: min(92vw, 380px);
+  width: min(94vw, 430px);
   max-height: 92dvh;
   overflow-y: auto;
   padding: 18px;
@@ -222,8 +222,30 @@ body {
 
 .modal-title {
   margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
   font-size: 1rem;
   letter-spacing: 0.06em;
+  color: var(--cyan);
+}
+
+.modal-title-icon {
+  flex-shrink: 0;
+}
+
+.pref-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.pref-section-title {
+  margin: 0;
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
   color: var(--cyan);
 }
 
@@ -241,13 +263,44 @@ body {
   flex-direction: row;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
 }
 
-.pref-checkbox {
-  width: 18px;
-  height: 18px;
-  accent-color: var(--cyan);
+.pref-label-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.pref-icon {
+  flex-shrink: 0;
+  color: var(--cyan);
+}
+
+.pref-default {
+  font-size: 0.65rem;
+  color: var(--muted);
+  opacity: 0.85;
+}
+
+.pref-toggle {
+  min-width: 54px;
+  padding: 5px 10px;
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
   cursor: pointer;
+}
+
+.pref-toggle[aria-checked='true'] {
+  background: rgb(0 240 255 / 16%);
+  color: var(--cyan);
+  border-color: var(--cyan);
 }
 
 .pref-colors-grid {
@@ -313,9 +366,18 @@ body {
 
 .modal-actions {
   display: flex;
-  justify-content: flex-end;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
   gap: 8px;
   margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.modal-actions-right {
+  display: flex;
+  gap: 8px;
 }
 
 .btn-primary,
