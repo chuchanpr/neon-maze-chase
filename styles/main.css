@@ -12,6 +12,7 @@
   --hud-red: #f87171;
   --backdrop: rgb(0 0 0 / 82%);
   --board-width: min(92vw, 76dvh, 630px);
+  --font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
 *,
@@ -27,7 +28,7 @@ body {
   height: 100%;
   background: var(--bg);
   color: var(--text);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family: var(--font-family);
 }
 
 .game-shell {

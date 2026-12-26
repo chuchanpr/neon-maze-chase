@@ -1,9 +1,9 @@
 import { createAudioEngine } from './audio.js';
-import { AUDIO, GRID, SCORING, TIMINGS } from './config.js';
+import { AUDIO, FONT_PRESETS, GRID, SCORING, TIMINGS } from './config.js';
 import { createGhostGang } from './entities/ghost.js';
 import { createHero } from './entities/hero.js';
 import { createInput } from './input.js';
-import { createMaze, normalizeOddSize, PILL } from './maze.js';
+import { createMaze, normalizeOddSize, PILL, TILE } from './maze.js';
 import { createRenderer } from './renderer.js';
 import { clearHighScore, loadHighScore, saveHighScore } from './storage.js';
 import { createThemeManager } from './theme.js';
@@ -34,10 +34,12 @@ const prefsUi = {
   soundVolume: document.getElementById('pref-sound-volume'),
   soundVolumeValue: document.getElementById('pref-sound-volume-value'),
   immunityPill: document.getElementById('pref-immunity-pill'),
+  heroHouseImmunity: document.getElementById('pref-hero-house-immunity'),
   randomizePills: document.getElementById('pref-randomize-pills'),
   pauseLevelStartCheckbox: document.getElementById('pref-pause-level-start'),
   themeModeSelect: document.getElementById('pref-theme-mode'),
   themePresetSelect: document.getElementById('pref-theme-preset'),
+  fontSelect: document.getElementById('pref-font-family'),
   colorBgInput: document.getElementById('pref-color-bg'),
   colorTextInput: document.getElementById('pref-color-text'),
   clearBtn: document.getElementById('btn-clear-high-score'),
@@ -53,8 +55,10 @@ const DEFAULT_PREFS = Object.freeze({
   soundEnabled: AUDIO.DEFAULT_ENABLED,
   soundVolume: AUDIO.DEFAULT_VOLUME,
   immunityPillAffectsHouse: true,
+  heroHouseImmunity: false,
   randomizePowerPills: false,
   pauseAtLevelStart: true,
+  fontFamily: 'monospace',
 });
 
 const prefs = { ...DEFAULT_PREFS };
@@ -134,6 +138,8 @@ const state = {
   hero: createHero(initialMaze.heroSpawn),
   ghosts: createGhostGang(initialMaze.ghostHub),
   specialPills: { starRemainingMs: 0, lifeRemainingMs: 0, slowdownRemainingMs: 0 },
+  heroHouseImmune: false,
+  fontFamily: FONT_PRESETS.monospace,
   theme: null,
   input: null,
 };
@@ -231,6 +237,7 @@ function resetPositions() {
   state.overdriveMs = 0;
   state.slowdownMs = 0;
   state.ghostComboIndex = 0;
+  state.heroHouseImmune = false;
   state.hero.reset(state.maze.heroSpawn);
   for (const ghost of state.ghosts) {
     ghost.respawn(state.maze.ghostHub);
@@ -274,7 +281,14 @@ function restartGame() {
   resetPositions();
 }
 
+function isHeroInHouse() {
+  const hx = Math.round(state.hero.x);
+  const hy = Math.round(state.hero.y);
+  return state.maze.grid[hy]?.[hx] === TILE.HUB;
+}
+
 function handleGhostCollisions() {
+  const heroInHouse = isHeroInHouse();
   for (const ghost of state.ghosts) {
     const isHouseVulnerable =
       ghost.vulnerable && (ghost.mode === 'waiting' || ghost.mode === 'cooldown');
@@ -295,6 +309,8 @@ function handleGhostCollisions() {
       } else {
         ghost.resetHouseCooldown();
       }
+    } else if (prefs.heroHouseImmunity && heroInHouse) {
+      continue;
     } else {
       state.lives = Math.max(0, state.lives - 1);
       if (state.lives === 0) {
@@ -484,6 +500,7 @@ function update(dt) {
     ghost.update(dt, state.maze, state.hero, cipher, state.level, { slowdownActive });
   }
 
+  state.heroHouseImmune = prefs.heroHouseImmunity && isHeroInHouse();
   handleGhostCollisions();
 }
 
@@ -577,8 +594,10 @@ function syncPrefsModalInputs() {
   if (prefsUi.soundVolume) prefsUi.soundVolume.value = String(volumePct);
   if (prefsUi.soundVolumeValue) prefsUi.soundVolumeValue.textContent = `${volumePct}%`;
   setToggleState(prefsUi.immunityPill, prefs.immunityPillAffectsHouse);
+  setToggleState(prefsUi.heroHouseImmunity, prefs.heroHouseImmunity);
   setToggleState(prefsUi.randomizePills, prefs.randomizePowerPills);
   setToggleState(prefsUi.pauseLevelStartCheckbox, prefs.pauseAtLevelStart);
+  if (prefsUi.fontSelect) prefsUi.fontSelect.value = prefs.fontFamily;
   syncThemeInputs();
 }
 
@@ -638,8 +657,14 @@ function applyPrefs() {
   if (prefsUi.immunityPill) {
     prefs.immunityPillAffectsHouse = getToggleState(prefsUi.immunityPill);
   }
+  if (prefsUi.heroHouseImmunity) {
+    prefs.heroHouseImmunity = getToggleState(prefsUi.heroHouseImmunity);
+  }
   if (prefsUi.randomizePills) {
     prefs.randomizePowerPills = getToggleState(prefsUi.randomizePills);
+  }
+  if (prefsUi.fontSelect) {
+    applyFontFamily(prefsUi.fontSelect.value);
   }
   syncAudioUi();
   if (prefsUi.pauseLevelStartCheckbox) {
@@ -649,15 +674,29 @@ function applyPrefs() {
   restartGame();
 }
 
+function applyFontFamily(key) {
+  const stack = FONT_PRESETS[key] ?? FONT_PRESETS.monospace;
+  prefs.fontFamily = FONT_PRESETS[key] ? key : 'monospace';
+  state.fontFamily = stack;
+  document.documentElement.style.setProperty('--font-family', stack);
+}
+
 function resetPrefsToDefault() {
   Object.assign(prefs, DEFAULT_PREFS);
   audio.setEnabled(prefs.soundEnabled);
   audio.setVolume(prefs.soundVolume);
+  applyFontFamily(prefs.fontFamily);
   themeManager.setMode('system');
   themeManager.setPreset('classic');
   syncAudioUi();
   syncPrefsModalInputs();
   if (prefsUi.status) prefsUi.status.textContent = 'Defaults restored (high score kept)';
+}
+
+function onFontFamilyChange() {
+  if (prefsUi.fontSelect) {
+    applyFontFamily(prefsUi.fontSelect.value);
+  }
 }
 
 function onThemeModeChange() {
@@ -714,11 +753,16 @@ function onGlobalKeyDown(event) {
 
 function onCanvasTap() {
   audio.unlock();
-  if (isPrefsOpen()) return;
+  if (isPrefsOpen() || state.levelClearMs > 0) return;
+  if (state.input?.wasRecentSwipe()) return;
   if (state.gameOver) {
     restartGame();
-  } else if (state.awaitingLevelStart && state.levelClearMs === 0) {
+    return;
+  }
+  if (state.paused) {
     resumeFromPause();
+  } else {
+    state.paused = true;
   }
 }
 
@@ -748,6 +792,7 @@ function init() {
   });
   updateHud();
   syncAudioUi();
+  applyFontFamily(prefs.fontFamily);
   window.addEventListener('resize', syncCanvasSize);
   window.addEventListener('keydown', onGlobalKeyDown);
   canvas.addEventListener('click', onCanvasTap);
@@ -759,10 +804,12 @@ function init() {
   prefsUi.soundEnabled?.addEventListener('click', onToggleButtonClick);
   prefsUi.soundVolume?.addEventListener('input', onModalVolumeInput);
   prefsUi.immunityPill?.addEventListener('click', onToggleButtonClick);
+  prefsUi.heroHouseImmunity?.addEventListener('click', onToggleButtonClick);
   prefsUi.randomizePills?.addEventListener('click', onToggleButtonClick);
   prefsUi.pauseLevelStartCheckbox?.addEventListener('click', onToggleButtonClick);
   prefsUi.themeModeSelect?.addEventListener('change', onThemeModeChange);
   prefsUi.themePresetSelect?.addEventListener('change', onThemePresetChange);
+  prefsUi.fontSelect?.addEventListener('change', onFontFamilyChange);
   prefsUi.colorBgInput?.addEventListener('input', onCustomColorInput);
   prefsUi.colorTextInput?.addEventListener('input', onCustomColorInput);
   prefsUi.resetBtn?.addEventListener('click', resetPrefsToDefault);

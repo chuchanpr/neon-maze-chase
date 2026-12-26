@@ -93,3 +93,10 @@ export const AUDIO = Object.freeze({
   DEFAULT_ENABLED: true,
   DEFAULT_VOLUME: 0.6,
 });
+
+export const FONT_PRESETS = Object.freeze({
+  monospace: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
+  'sans-serif': 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
+  serif: 'Georgia, Cambria, "Times New Roman", Times, serif',
+  'system-ui': 'system-ui, sans-serif',
+});

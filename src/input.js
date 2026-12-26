@@ -29,6 +29,7 @@ export function createInput(
   let activeTouchId = null;
   let touchStartX = 0;
   let touchStartY = 0;
+  let lastSwipeAtMs = 0;
 
   function onKeyDown(event) {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
@@ -84,6 +85,7 @@ export function createInput(
 
       touchStartX = touch.clientX;
       touchStartY = touch.clientY;
+      lastSwipeAtMs = Date.now();
       if (typeof onDirectionInput === 'function') {
         onDirectionInput(bufferedDir);
       }
@@ -114,6 +116,7 @@ export function createInput(
     clearBuffer: () => {
       bufferedDir = null;
     },
+    wasRecentSwipe: (windowMs = 350) => Date.now() - lastSwipeAtMs < windowMs,
     destroy: () => {
       window.removeEventListener('keydown', onKeyDown);
       if (target) {
