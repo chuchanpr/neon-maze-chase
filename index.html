@@ -54,6 +54,18 @@
           aria-label="Volume"
           title="Volume"
         >
+        <button
+          type="button"
+          class="hud-btn hud-icon-btn"
+          id="btn-restart"
+          aria-label="Restart game"
+          title="Restart game"
+        >
+          <svg class="hud-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+            <path d="M3 3v5h5"></path>
+          </svg>
+        </button>
         <button type="button" class="hud-btn" id="btn-prefs" aria-haspopup="dialog">
           <svg class="hud-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="3"></circle>
@@ -75,115 +87,227 @@
 
   <div class="modal-backdrop" id="prefs-modal" role="dialog" aria-modal="true" aria-labelledby="prefs-title" hidden>
     <div class="modal-panel">
-      <h2 class="modal-title" id="prefs-title">SETTINGS</h2>
+      <h2 class="modal-title" id="prefs-title">
+        <svg class="modal-title-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg>
+        <span>SETTINGS</span>
+      </h2>
 
-      <div class="pref-row">
-        <label class="pref-label" for="pref-grid-size">GRID SIZE</label>
-        <select class="pref-select" id="pref-grid-size">
-          <option value="15">15 × 15 (Compact)</option>
-          <option value="21" selected>21 × 21 (Classic)</option>
-          <option value="25">25 × 25 (Large)</option>
-          <option value="custom">Custom...</option>
-        </select>
-      </div>
+      <section class="pref-section" aria-labelledby="pref-sec-themes">
+        <h3 class="pref-section-title" id="pref-sec-themes">THEMES</h3>
 
-      <div class="pref-row" id="pref-grid-custom-row" hidden>
-        <label class="pref-label" for="pref-grid-custom">CUSTOM SIZE (ODD 15–35)</label>
-        <input
-          class="pref-input"
-          id="pref-grid-custom"
-          type="number"
-          min="15"
-          max="35"
-          step="2"
-          value="21"
-        >
-      </div>
+        <div class="pref-row">
+          <div class="pref-label-wrap">
+            <svg class="pref-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4"></circle>
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"></path>
+            </svg>
+            <label class="pref-label" for="pref-theme-mode">APPEARANCE</label>
+            <span class="pref-default">Default: System</span>
+          </div>
+          <select class="pref-select" id="pref-theme-mode">
+            <option value="system" selected>System</option>
+            <option value="dark">Dark</option>
+            <option value="light">Light</option>
+          </select>
+        </div>
 
-      <div class="pref-row">
-        <label class="pref-label" for="pref-starting-lives">STARTING LIVES</label>
-        <select class="pref-select" id="pref-starting-lives">
-          <option value="1">1</option>
-          <option value="2" selected>2</option>
-          <option value="3">3</option>
-          <option value="4">4</option>
-          <option value="5">5</option>
-        </select>
-      </div>
+        <div class="pref-row">
+          <div class="pref-label-wrap">
+            <svg class="pref-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="13.5" cy="6.5" r="0.5" fill="currentColor"></circle>
+              <circle cx="17.5" cy="10.5" r="0.5" fill="currentColor"></circle>
+              <circle cx="8.5" cy="7.5" r="0.5" fill="currentColor"></circle>
+              <circle cx="6.5" cy="12.5" r="0.5" fill="currentColor"></circle>
+              <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"></path>
+            </svg>
+            <label class="pref-label" for="pref-theme-preset">THEME</label>
+            <span class="pref-default">Default: Classic</span>
+          </div>
+          <select class="pref-select" id="pref-theme-preset">
+            <option value="classic" selected>Classic (Pure Black / White)</option>
+            <option value="midnight-paper">Midnight / Paper</option>
+            <option value="slate-ivory">Slate / Ivory</option>
+            <option value="custom">Custom</option>
+          </select>
+        </div>
 
-      <div class="pref-row pref-row-inline">
-        <label class="pref-label" for="pref-sound-enabled">SOUND</label>
-        <input class="pref-checkbox" id="pref-sound-enabled" type="checkbox" checked>
-      </div>
+        <div class="pref-colors-grid">
+          <div class="pref-row">
+            <div class="pref-label-wrap">
+              <svg class="pref-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+              </svg>
+              <label class="pref-label" for="pref-color-bg">BACKGROUND</label>
+              <span class="pref-default">Default: #000000 / #ffffff</span>
+            </div>
+            <input class="pref-color" id="pref-color-bg" type="color" value="#000000">
+          </div>
+          <div class="pref-row">
+            <div class="pref-label-wrap">
+              <svg class="pref-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="4 7 4 4 20 4 20 7"></polyline>
+                <line x1="9" y1="20" x2="15" y2="20"></line>
+                <line x1="12" y1="4" x2="12" y2="20"></line>
+              </svg>
+              <label class="pref-label" for="pref-color-text">TEXT COLOR</label>
+              <span class="pref-default">Default: #e2e8f0 / #0f172a</span>
+            </div>
+            <input class="pref-color" id="pref-color-text" type="color" value="#e2e8f0">
+          </div>
+        </div>
+      </section>
 
-      <div class="pref-row">
-        <label class="pref-label" for="pref-sound-volume">VOLUME</label>
-        <div class="pref-range-wrap">
+      <section class="pref-section" aria-labelledby="pref-sec-av">
+        <h3 class="pref-section-title" id="pref-sec-av">AUDIO / VIDEO CONTROLS</h3>
+
+        <div class="pref-row pref-row-inline">
+          <div class="pref-label-wrap">
+            <svg class="pref-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            </svg>
+            <label class="pref-label" for="pref-sound-enabled">SOUND</label>
+            <span class="pref-default">Default: ON</span>
+          </div>
+          <button type="button" class="pref-toggle" id="pref-sound-enabled" role="switch" aria-checked="true">ON</button>
+        </div>
+
+        <div class="pref-row">
+          <div class="pref-label-wrap">
+            <svg class="pref-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+              <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+            </svg>
+            <label class="pref-label" for="pref-sound-volume">VOLUME</label>
+            <span class="pref-default">Default: 60%</span>
+          </div>
+          <div class="pref-range-wrap">
+            <input
+              class="pref-range"
+              id="pref-sound-volume"
+              type="range"
+              min="0"
+              max="100"
+              step="5"
+              value="60"
+            >
+            <span class="pref-range-value" id="pref-sound-volume-value">60%</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="pref-section" aria-labelledby="pref-sec-game">
+        <h3 class="pref-section-title" id="pref-sec-game">GAME PREFERENCES</h3>
+
+        <div class="pref-row">
+          <div class="pref-label-wrap">
+            <svg class="pref-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="3" width="7" height="7"></rect>
+              <rect x="14" y="3" width="7" height="7"></rect>
+              <rect x="14" y="14" width="7" height="7"></rect>
+              <rect x="3" y="14" width="7" height="7"></rect>
+            </svg>
+            <label class="pref-label" for="pref-grid-size">GRID SIZE</label>
+            <span class="pref-default">Default: 21 × 21</span>
+          </div>
+          <select class="pref-select" id="pref-grid-size">
+            <option value="15">15 × 15 (Compact)</option>
+            <option value="21" selected>21 × 21 (Classic)</option>
+            <option value="25">25 × 25 (Large)</option>
+            <option value="custom">Custom...</option>
+          </select>
+        </div>
+
+        <div class="pref-row" id="pref-grid-custom-row" hidden>
+          <div class="pref-label-wrap">
+            <svg class="pref-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"></path>
+            </svg>
+            <label class="pref-label" for="pref-grid-custom">CUSTOM SIZE (ODD 15–35)</label>
+            <span class="pref-default">Default: 21</span>
+          </div>
           <input
-            class="pref-range"
-            id="pref-sound-volume"
-            type="range"
-            min="0"
-            max="100"
-            step="5"
-            value="60"
+            class="pref-input"
+            id="pref-grid-custom"
+            type="number"
+            min="15"
+            max="35"
+            step="2"
+            value="21"
           >
-          <span class="pref-range-value" id="pref-sound-volume-value">60%</span>
         </div>
-      </div>
 
-      <div class="pref-row pref-row-inline">
-        <label class="pref-label" for="pref-immunity-pill">IMMUNITY PILL (AFFECTS HOUSE)</label>
-        <input class="pref-checkbox" id="pref-immunity-pill" type="checkbox" checked>
-      </div>
-
-      <div class="pref-row pref-row-inline">
-        <label class="pref-label" for="pref-randomize-pills">RANDOMIZE IMMUNITY PILLS</label>
-        <input class="pref-checkbox" id="pref-randomize-pills" type="checkbox">
-      </div>
-
-      <div class="pref-row pref-row-inline">
-        <label class="pref-label" for="pref-pause-level-start">PAUSE AT LEVEL START</label>
-        <input class="pref-checkbox" id="pref-pause-level-start" type="checkbox" checked>
-      </div>
-
-      <div class="pref-row">
-        <label class="pref-label" for="pref-theme-mode">APPEARANCE</label>
-        <select class="pref-select" id="pref-theme-mode">
-          <option value="system" selected>System</option>
-          <option value="dark">Dark</option>
-          <option value="light">Light</option>
-        </select>
-      </div>
-
-      <div class="pref-row">
-        <label class="pref-label" for="pref-theme-preset">THEME</label>
-        <select class="pref-select" id="pref-theme-preset">
-          <option value="classic" selected>Classic (Pure Black / White)</option>
-          <option value="midnight-paper">Midnight / Paper</option>
-          <option value="slate-ivory">Slate / Ivory</option>
-          <option value="custom">Custom</option>
-        </select>
-      </div>
-
-      <div class="pref-colors-grid">
         <div class="pref-row">
-          <label class="pref-label" for="pref-color-bg">BACKGROUND COLOR</label>
-          <input class="pref-color" id="pref-color-bg" type="color" value="#000000">
+          <div class="pref-label-wrap">
+            <svg class="pref-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
+            </svg>
+            <label class="pref-label" for="pref-starting-lives">STARTING LIVES</label>
+            <span class="pref-default">Default: 2</span>
+          </div>
+          <select class="pref-select" id="pref-starting-lives">
+            <option value="1">1</option>
+            <option value="2" selected>2</option>
+            <option value="3">3</option>
+            <option value="4">4</option>
+            <option value="5">5</option>
+          </select>
         </div>
-        <div class="pref-row">
-          <label class="pref-label" for="pref-color-text">LABEL &amp; TEXT COLOR</label>
-          <input class="pref-color" id="pref-color-text" type="color" value="#e2e8f0">
+
+        <div class="pref-row pref-row-inline">
+          <div class="pref-label-wrap">
+            <svg class="pref-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+            </svg>
+            <label class="pref-label" for="pref-immunity-pill">IMMUNITY PILL (AFFECTS HOUSE)</label>
+            <span class="pref-default">Default: ON</span>
+          </div>
+          <button type="button" class="pref-toggle" id="pref-immunity-pill" role="switch" aria-checked="true">ON</button>
         </div>
-      </div>
-      <div class="pref-row pref-row-action">
-        <button type="button" class="btn-danger" id="btn-clear-high-score">CLEAR HIGH SCORE</button>
-        <span class="prefs-status" id="prefs-status" aria-live="polite"></span>
-      </div>
+
+        <div class="pref-row pref-row-inline">
+          <div class="pref-label-wrap">
+            <svg class="pref-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="16 3 21 3 21 8"></polyline>
+              <line x1="4" y1="20" x2="21" y2="3"></line>
+              <polyline points="21 16 21 21 16 21"></polyline>
+              <line x1="15" y1="15" x2="21" y2="21"></line>
+              <line x1="4" y1="4" x2="9" y2="9"></line>
+            </svg>
+            <label class="pref-label" for="pref-randomize-pills">RANDOMIZE IMMUNITY PILLS</label>
+            <span class="pref-default">Default: OFF</span>
+          </div>
+          <button type="button" class="pref-toggle" id="pref-randomize-pills" role="switch" aria-checked="false">OFF</button>
+        </div>
+
+        <div class="pref-row pref-row-inline">
+          <div class="pref-label-wrap">
+            <svg class="pref-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="6" y="4" width="4" height="16"></rect>
+              <rect x="14" y="4" width="4" height="16"></rect>
+            </svg>
+            <label class="pref-label" for="pref-pause-level-start">PAUSE AT LEVEL START</label>
+            <span class="pref-default">Default: ON</span>
+          </div>
+          <button type="button" class="pref-toggle" id="pref-pause-level-start" role="switch" aria-checked="true">ON</button>
+        </div>
+
+        <div class="pref-row pref-row-action">
+          <button type="button" class="btn-danger" id="btn-clear-high-score">CLEAR HIGH SCORE</button>
+          <span class="prefs-status" id="prefs-status" aria-live="polite"></span>
+        </div>
+      </section>
 
       <div class="modal-actions">
-        <button type="button" class="btn-secondary" id="btn-prefs-cancel">CANCEL</button>
-        <button type="button" class="btn-primary" id="btn-prefs-apply">APPLY &amp; RESTART</button>
+        <button type="button" class="btn-secondary" id="btn-prefs-reset">RESET TO DEFAULT</button>
+        <div class="modal-actions-right">
+          <button type="button" class="btn-secondary" id="btn-prefs-cancel">CANCEL</button>
+          <button type="button" class="btn-primary" id="btn-prefs-apply">APPLY &amp; RESTART</button>
+        </div>
       </div>
     </div>
   </div>

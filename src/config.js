@@ -14,6 +14,7 @@ export const SPEEDS = Object.freeze({
   GHOST_MAX_BONUS: 1.2,
   GHOST_RETURN_MULTIPLIER: 0.5,
   GHOST_VULNERABLE_MULTIPLIER: 0.5,
+  GHOST_SLOWDOWN_MULTIPLIER: 0.5,
   GHOST_SPEED_MULTIPLIERS: Object.freeze({
     cipher: 1.0,
     vector: 0.92,
@@ -35,6 +36,9 @@ export const TIMINGS = Object.freeze({
   STAR_SPAWN_MAX_MS: 22000,
   LIFE_SPAWN_MIN_MS: 6000,
   LIFE_SPAWN_MAX_MS: 18000,
+  SLOWDOWN_DURATION_MS: 8000,
+  SLOWDOWN_SPAWN_MIN_MS: 14000,
+  SLOWDOWN_SPAWN_MAX_MS: 24000,
   HERO_RESUME_ANIM_MS: 2000,
   MAX_DT_SEC: 0.05,
 });
@@ -44,6 +48,7 @@ export const SCORING = Object.freeze({
   POWER_PILL: 50,
   BONUS_PILL: 150,
   STAR_PILL: 300,
+  SLOWDOWN_PILL: 100,
   GHOST_COMBO: Object.freeze([200, 400, 800, 1600]),
   INITIAL_LIVES: 2,
   MIN_LIVES: 1,
@@ -67,6 +72,7 @@ export const COLORS = Object.freeze({
   PILL_BONUS: '#fbbf24',
   PILL_STAR: '#f472b6',
   PILL_LIFE: '#4ade80',
+  PILL_SLOWDOWN: '#60a5fa',
   WARP_PORTAL: '#a78bfa',
   TEXT: '#e2e8f0',
   LEVEL_THEMES: Object.freeze([

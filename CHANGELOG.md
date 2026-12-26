@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-26
+
+### Added
+- **Settings Modal Overhaul (`index.html`, `styles/main.css`, `src/main.js`):** Added a gear icon to the `SETTINGS` modal title, organized settings into `THEMES`, `AUDIO / VIDEO CONTROLS`, and `GAME PREFERENCES` sections, added an icon and `Default:` label for every setting, replaced checkboxes with `ON` / `OFF` switch buttons, and added a `RESET TO DEFAULT` button (preserving High Score).
+- **HUD Restart Button (`index.html`, `src/main.js`):** Added a Restart icon button next to `SETTINGS` in the HUD to reset score to `0`, level to `1`, and lives to the configured `STARTING LIVES` preference.
+- **Slowdown Pill (`src/config.js`, `src/maze.js`, `src/entities/hero.js`, `src/entities/ghost.js`, `src/renderer.js`, `src/main.js`):** Added a timed `zzz` slowdown pill (`PILL.SLOWDOWN`, `+100` pts, `10s` lifetime, `14s–24s` cooldown) that slows active non-vulnerable ghosts to `0.5×` speed for `8` seconds.
+
 ## [1.0.9] - 2026-12-26
 
 ### Added

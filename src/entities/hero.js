@@ -9,6 +9,7 @@ const PILL_SCORES = Object.freeze({
   [PILL.POWER]: SCORING.POWER_PILL,
   [PILL.BONUS]: SCORING.BONUS_PILL,
   [PILL.STAR]: SCORING.STAR_PILL,
+  [PILL.SLOWDOWN]: SCORING.SLOWDOWN_PILL,
 });
 
 function isAtTileCenter(x, y) {
@@ -51,6 +52,8 @@ export function createHero(spawn) {
       result.activatedOverdrive = true;
     } else if (pill === PILL.LIFE) {
       result.extraLife = true;
+    } else if (pill === PILL.SLOWDOWN) {
+      result.activatedSlowdown = true;
     }
   }
 
@@ -66,6 +69,7 @@ export function createHero(spawn) {
     const result = {
       scoreDelta: 0,
       activatedOverdrive: false,
+      activatedSlowdown: false,
       extraLife: false,
       consumedPill: PILL.NONE,
       consumedBuffer: false,

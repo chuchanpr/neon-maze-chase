@@ -163,6 +163,22 @@ function renderPills(ctx, maze, cell, elapsedSec, specialPills, theme) {
         ctx.textBaseline = 'middle';
         ctx.font = `700 ${Math.max(8, Math.round(cell * 0.34))}px ui-monospace, monospace`;
         ctx.fillText('+1', cx, cy + 0.5);
+      } else if (pill === PILL.SLOWDOWN) {
+        if (isSpecialExpiring(specialPills?.slowdownRemainingMs ?? 0, elapsedSec)) continue;
+        const r = Math.max(6, cell * 0.34 * pulse);
+        ctx.fillStyle = 'rgba(96, 165, 250, 0.2)';
+        ctx.strokeStyle = COLORS.PILL_SLOWDOWN;
+        ctx.lineWidth = 1.75;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = COLORS.PILL_SLOWDOWN;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = `700 ${Math.max(7, Math.round(cell * 0.28))}px ui-monospace, monospace`;
+        ctx.fillText('zzz', cx, cy + 0.5);
       }
     }
   }
@@ -230,7 +246,7 @@ function renderHero(ctx, hero, cell, elapsedSec, heroResumeAnimMs = 0, highlight
   ctx.fill();
 }
 
-function renderGhosts(ctx, ghosts, cell, overdriveMs, elapsedSec, theme) {
+function renderGhosts(ctx, ghosts, cell, overdriveMs, slowdownMs, elapsedSec, theme) {
   const isWarning = overdriveMs > 0 && overdriveMs <= TIMINGS.POWER_PILL_WARNING_MS;
   const flickerAlt = isWarning && Math.floor(elapsedSec * 12) % 2 === 1;
 
@@ -290,6 +306,15 @@ function renderGhosts(ctx, ghosts, cell, overdriveMs, elapsedSec, theme) {
     ctx.arc(gx - eyeSpread + eyeOffsetX, gy - radius * 0.1 + eyeOffsetY, eyeRadius, 0, Math.PI * 2);
     ctx.arc(gx + eyeSpread + eyeOffsetX, gy - radius * 0.1 + eyeOffsetY, eyeRadius, 0, Math.PI * 2);
     ctx.fill();
+
+    if (slowdownMs > 0 && ghost.mode === 'active' && !ghost.vulnerable) {
+      const floatY = Math.sin(elapsedSec * 5 + ghost.x) * 1.5;
+      ctx.fillStyle = COLORS.PILL_SLOWDOWN;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      ctx.font = `700 ${Math.max(8, Math.round(cell * 0.32))}px ui-monospace, monospace`;
+      ctx.fillText('z', gx + radius * 0.85, gy - radius * 0.65 + floatY);
+    }
     ctx.restore();
   }
 }
@@ -328,7 +353,15 @@ export function createRenderer(ctx) {
 
     if (!state.paused) {
       renderHero(ctx, state.hero, cell, state.elapsedSec, state.heroResumeAnimMs, false);
-      renderGhosts(ctx, state.ghosts, cell, state.overdriveMs, state.elapsedSec, theme);
+      renderGhosts(
+        ctx,
+        state.ghosts,
+        cell,
+        state.overdriveMs,
+        state.slowdownMs,
+        state.elapsedSec,
+        theme
+      );
     }
 
     if (state.gameOver) {

@@ -51,10 +51,11 @@
   - Default (`randomizePowerPills: false`): Placed at the 4 outer corners `(1, 1)`, `(cols - 2, 1)`, `(1, rows - 2)`, and `(cols - 2, rows - 2)`.
   - Randomized (`randomizePowerPills: true`, toggled via `RANDOMIZE IMMUNITY PILLS` in Settings): Places 1 `PILL.POWER` per quadrant (split by `hubBounds.centerX` and `hubBounds.centerY`) on a randomly chosen `TILE.CORRIDOR` tile (excluding `heroSpawn` and `TILE.HUB`), with a fallback to any remaining eligible `TILE.CORRIDOR` tile if a quadrant has none.
 - **Bonus Pills (`+150 pts`, `PILL.BONUS`):** 2–3 pills placed on high-degree central corridor junctions near the hub.
-- **Timed Special Pills (`PILL.STAR` & `PILL.LIFE`):**
+- **Timed Special Pills (`PILL.STAR`, `PILL.LIFE`, `PILL.SLOWDOWN`):**
   - `PILL.STAR` (`+300 pts`) respawns on a random unoccupied interior corridor tile after a `12–22s` cooldown.
   - `PILL.LIFE` (`+1` life, capped at `SCORING.MAX_LIVES = 9`) spawns at most once per level after a `6–18s` delay.
-  - Both remain active for `10s` (`TIMINGS.SPECIAL_PILL_DURATION_MS`) with a `2s` flicker warning (`TIMINGS.SPECIAL_PILL_WARNING_MS`) and do not count toward `remainingStandardPills`.
+  - `PILL.SLOWDOWN` (`+100 pts`) respawns on a random unoccupied interior corridor tile after a `14–24s` cooldown and slows active non-vulnerable ghosts to `0.5×` speed for `8s` (`TIMINGS.SLOWDOWN_DURATION_MS`).
+  - All three remain active for `10s` (`TIMINGS.SPECIAL_PILL_DURATION_MS`) with a `2s` flicker warning (`TIMINGS.SPECIAL_PILL_WARNING_MS`) and do not count toward `remainingStandardPills`.
 - **Even-Level Bonus Life:** Clearing an even level starting at Level 2 (`2, 4, 6, ...`) awards `+1` life (capped at `SCORING.MAX_LIVES`) and displays `+1 BONUS LIFE` on the `LEVEL CLEAR` overlay.
 
 ---
@@ -123,7 +124,7 @@ At every tile center, each active ghost queries `maze.getValidDirections(tileX, 
 
 - Lazily initializes `window.AudioContext || window.webkitAudioContext` on first user interaction (`audio.unlock()`) to respect browser autoplay policies without external audio files.
 - Routes short oscillator envelopes through a master `GainNode` scaled by `enabled ? volume : 0` using smooth `setTargetAtTime` transitions, differentiating `playStandardPill()` blips from `playSpecialPill()` chimes (`POWER`, `BONUS`, `STAR`, `LIFE`).
-- HUD speaker toggle (`#btn-sound-toggle`) and volume slider (`#hud-volume`) update `prefs` and `audio` live and stay synced with the Settings modal.
+- **HUD Controls & Settings Modal:** The HUD includes a live sound toggle (`#btn-sound-toggle`), volume slider (`#hud-volume`), a Restart button (`#btn-restart`, resetting score to `0`, level to `1`, and lives to `prefs.startingLives`), and a `SETTINGS` button (`#btn-prefs`). The Settings modal (`#prefs-modal`) features a gear icon title, three grouped sections (`THEMES`, `AUDIO / VIDEO CONTROLS`, `GAME PREFERENCES`), per-setting SVG icons, `Default:` value labels, On/Off switch buttons (`role="switch"`), and a `RESET TO DEFAULT` button that restores all session defaults without clearing `nmc_high_score`.
 
 ### Theme Engine (`src/theme.js`)
 
