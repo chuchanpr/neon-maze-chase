@@ -163,3 +163,12 @@ At every tile center, each active ghost queries `maze.getValidDirections(tileX, 
 - **Font Text Support (`src/config.js`, `styles/main.css`, `src/main.js`, `src/renderer.js`):** `FONT_PRESETS` defines four CSP-safe system font stacks (`monospace`, `sans-serif`, `serif`, `system-ui`). Selecting a font updates `--font-family` on `document.documentElement` (HUD/modals) and `state.fontFamily` (Canvas `ctx.font` labels and overlays).
 - **Hero Immunity in Ghost House (`src/main.js`, `src/renderer.js`):** `prefs.heroHouseImmunity` (default `false`) prevents non-vulnerable ghosts from taking a life while Pulse's rounded coordinates are on a `TILE.HUB` tile, rendering a dashed green shield ring around Pulse while still allowing vulnerable ghosts to be eaten.
 - **Mouse Click Pause / Resume (`src/input.js`, `src/main.js`):** Clicking the game canvas during active gameplay toggles `state.paused` (ignoring touch swipes within `350ms` via `wasRecentSwipe()`, open Settings, and Level Clear transitions).
+
+## 10. Keyboard Shortcuts for Restart & Settings (`v1.2.1`)
+
+- **Global Shortcut Dispatch (`src/main.js`):** `onGlobalKeyDown` is registered on `window` before `createInput()` and uses `event.stopImmediatePropagation()` when handling shortcuts so intercepted keys do not fall through to `src/input.js` directional handlers (e.g., plain `S` at `LEVEL READY` does not trigger WASD Down).
+- **Typing Guard (`isTypingInInput()`):** Shortcuts are ignored when focus is inside `textarea`, `select`, `[contenteditable]`, or non-`range` `<input>` elements, allowing `R` and `S` to continue working after adjusting the HUD volume slider (`#hud-volume`).
+- **Shortcut Bindings:**
+  - `R`, `Ctrl+R`, `Cmd+R`: Restarts the game anytime during play, pause, or game over (ignored when Settings is open).
+  - `Ctrl+S`, `Cmd+S`, `O`: Toggles Settings open or closed anytime.
+  - Plain `S`: Toggles Settings open or closed when Settings is open, paused (including `LEVEL READY`), or game over, while remaining bound to WASD Down during active gameplay.

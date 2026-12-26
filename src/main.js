@@ -726,25 +726,58 @@ function onClearHighScore() {
   if (prefsUi.status) prefsUi.status.textContent = 'High score cleared';
 }
 
+function isTypingInInput(target) {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable) return true;
+  if (target.closest('textarea, select')) return true;
+  const input = target.closest('input');
+  return Boolean(input && input.type !== 'range');
+}
+
+function togglePrefsModal() {
+  if (isPrefsOpen()) closePrefsModal();
+  else openPrefsModal();
+}
+
 function onGlobalKeyDown(event) {
   audio.unlock();
-  if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (event.repeat || event.altKey) return;
 
-  if (event.key === 'Escape' && isPrefsOpen()) {
+  const key = event.key.toLowerCase();
+  const hasPrimaryModifier = event.ctrlKey || event.metaKey;
+
+  if (event.key === 'Escape' && !hasPrimaryModifier && isPrefsOpen()) {
     event.preventDefault();
+    event.stopImmediatePropagation();
     closePrefsModal();
     return;
   }
 
-  if (event.key === 'o' || event.key === 'O') {
+  if (isTypingInInput(event.target)) return;
+
+  if (key === 'o' && !hasPrimaryModifier) {
     event.preventDefault();
-    if (isPrefsOpen()) closePrefsModal();
-    else openPrefsModal();
+    event.stopImmediatePropagation();
+    togglePrefsModal();
     return;
   }
 
-  if (isPrefsOpen()) return;
-  if (!state.gameOver) return;
+  if (key === 's' && (hasPrimaryModifier || isPrefsOpen() || state.paused || state.gameOver)) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    togglePrefsModal();
+    return;
+  }
+
+  if (key === 'r') {
+    if (isPrefsOpen()) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    restartGame();
+    return;
+  }
+
+  if (hasPrimaryModifier || isPrefsOpen() || !state.gameOver) return;
   if (event.key === 'Enter' || event.key === ' ') {
     event.preventDefault();
     restartGame();
@@ -769,6 +802,7 @@ function onCanvasTap() {
 function init() {
   if (!canvas || !ctx) return;
   syncCanvasSize();
+  window.addEventListener('keydown', onGlobalKeyDown);
   state.input = createInput(canvas, {
     onTogglePause: () => {
       if (state.gameOver || state.levelClearMs > 0 || isPrefsOpen()) return;
@@ -794,7 +828,6 @@ function init() {
   syncAudioUi();
   applyFontFamily(prefs.fontFamily);
   window.addEventListener('resize', syncCanvasSize);
-  window.addEventListener('keydown', onGlobalKeyDown);
   canvas.addEventListener('click', onCanvasTap);
   hud.soundToggle?.addEventListener('click', onHudSoundToggle);
   hud.volumeSlider?.addEventListener('input', onHudVolumeInput);
