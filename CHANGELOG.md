@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-27
+
+### Added
+- **Tabbed Settings Layout (`index.html`, `styles/main.css`, `src/main.js`):** Reorganized Settings into `APPEARANCE`, `ACCESSIBILITY`, and `AUDIO & GAMEPLAY` tabs with keyboard navigation and a wider (`560px`) desktop modal.
+- **Unified Colorblind-Safe Palettes & Non-Color Vulnerable Cue (`src/config.js`, `src/renderer.js`, `src/theme-preview.js`, `src/main.js`):** Extended `COLOR_PALETTES` across ghosts, special pills, and HUD semantic colors (`--hud-yellow`, `--hud-green`, `--hud-blue`, `--hud-red`), and added a dashed outline + wavy scared mouth to vulnerable ghosts.
+- **OS Reduced-Motion Respect (`src/main.js`, `index.html`):** Added `System (Auto)` default animation mode listening to `prefers-reduced-motion: reduce` alongside explicit `Full` and `Reduced` overrides.
+- **Tutorial HUD & Docs Updates (`index.html`, `README.md`, `docs/architecture.md`):** Updated Tutorial steps to highlight vulnerable ghost non-color cues and tabbed Settings/Accessibility options.
+
+### Changed
+- **HUD & UI Scale (`src/config.js`, `index.html`, `src/main.js`):** Updated scale presets to `Small (90%)`, `Normal (100%)`, `Large (115%)`, and `Extra Large (130%)`.
+
 ## [1.6.0] - 2026-12-27
 
 ### Changed

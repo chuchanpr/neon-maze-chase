@@ -102,7 +102,7 @@ export const FONT_PRESETS = Object.freeze({
   'system-ui': 'system-ui, sans-serif',
 });
 
-export const GHOST_PALETTES = Object.freeze({
+export const COLOR_PALETTES = Object.freeze({
   classic: Object.freeze({
     label: 'Classic Neon',
     cipher: COLORS.GHOST_CIPHER,
@@ -110,6 +110,14 @@ export const GHOST_PALETTES = Object.freeze({
     glitch: COLORS.GHOST_GLITCH,
     proxy: COLORS.GHOST_PROXY,
     vulnerable: COLORS.GHOST_VULNERABLE,
+    pillBonus: COLORS.PILL_BONUS,
+    pillStar: COLORS.PILL_STAR,
+    pillLife: COLORS.PILL_LIFE,
+    pillSlowdown: COLORS.PILL_SLOWDOWN,
+    hudYellow: '#facc15',
+    hudGreen: '#4ade80',
+    hudBlue: '#38bdf8',
+    hudRed: '#f87171',
   }),
   pastel: Object.freeze({
     label: 'Pastel',
@@ -118,6 +126,14 @@ export const GHOST_PALETTES = Object.freeze({
     glitch: '#fcd34d',
     proxy: '#86efac',
     vulnerable: '#7dd3fc',
+    pillBonus: '#fde68a',
+    pillStar: '#f9a8d4',
+    pillLife: '#86efac',
+    pillSlowdown: '#93c5fd',
+    hudYellow: '#fde047',
+    hudGreen: '#86efac',
+    hudBlue: '#7dd3fc',
+    hudRed: '#fda4af',
   }),
   'high-contrast': Object.freeze({
     label: 'High Contrast',
@@ -126,6 +142,14 @@ export const GHOST_PALETTES = Object.freeze({
     glitch: '#ffea00',
     proxy: '#00e676',
     vulnerable: '#00b0ff',
+    pillBonus: '#ffea00',
+    pillStar: '#ff4081',
+    pillLife: '#00e676',
+    pillSlowdown: '#40c4ff',
+    hudYellow: '#ffea00',
+    hudGreen: '#00e676',
+    hudBlue: '#00b0ff',
+    hudRed: '#ff1744',
   }),
   colorblind: Object.freeze({
     label: 'Colorblind-Safe',
@@ -134,8 +158,18 @@ export const GHOST_PALETTES = Object.freeze({
     glitch: '#f0e442',
     proxy: '#009e73',
     vulnerable: '#56b4e9',
+    pillBonus: '#e69f00',
+    pillStar: '#cc79a7',
+    pillLife: '#009e73',
+    pillSlowdown: '#56b4e9',
+    hudYellow: '#e69f00',
+    hudGreen: '#009e73',
+    hudBlue: '#56b4e9',
+    hudRed: '#d55e00',
   }),
 });
+
+export const GHOST_PALETTES = COLOR_PALETTES;
 
 export const GLOW_LEVELS = Object.freeze({
   off: 0,
@@ -144,4 +178,4 @@ export const GLOW_LEVELS = Object.freeze({
   high: 1.5,
 });
 
-export const UI_SCALES = Object.freeze([0.9, 1, 1.1, 1.25]);
+export const UI_SCALES = Object.freeze([0.9, 1, 1.15, 1.3]);

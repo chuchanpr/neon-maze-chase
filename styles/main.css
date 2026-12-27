@@ -407,6 +407,68 @@ body {
   gap: 14px;
 }
 
+.modal-panel-prefs {
+  width: min(94vw, 560px);
+  overflow-y: hidden;
+}
+
+.prefs-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 10px;
+}
+
+.prefs-tab {
+  flex: 1 1 auto;
+  padding: 7px 10px;
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+.prefs-tab:hover {
+  color: var(--text);
+  border-color: var(--cyan);
+}
+
+.prefs-tab[aria-selected='true'] {
+  background: var(--cyan);
+  color: var(--btn-text);
+  border-color: var(--cyan);
+}
+
+.prefs-tab:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+
+.prefs-tab-panels {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  touch-action: pan-y;
+  padding-right: 2px;
+}
+
+.prefs-tab-panel[hidden] {
+  display: none;
+}
+
+.pref-note {
+  margin: 4px 0 0;
+  font-size: 0.74rem;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
 .modal-title {
   margin: 0;
   display: flex;
@@ -427,6 +489,11 @@ body {
   gap: 10px;
   padding-top: 10px;
   border-top: 1px solid var(--border);
+}
+
+.prefs-tab-panel > .pref-section:first-child {
+  padding-top: 2px;
+  border-top: none;
 }
 
 .pref-section-header {

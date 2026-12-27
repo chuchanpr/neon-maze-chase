@@ -135,10 +135,15 @@ function renderPills(
   theme,
   fontFamily,
   glowFactor,
-  reducedMotion
+  reducedMotion,
+  palette
 ) {
   const pulse = reducedMotion ? 1 : 0.82 + 0.18 * Math.sin(elapsedSec * 5);
   const accent = theme.accent || COLORS.PILL_POWER;
+  const bonusColor = palette?.pillBonus ?? COLORS.PILL_BONUS;
+  const starColor = palette?.pillStar ?? COLORS.PILL_STAR;
+  const lifeColor = palette?.pillLife ?? COLORS.PILL_LIFE;
+  const slowdownColor = palette?.pillSlowdown ?? COLORS.PILL_SLOWDOWN;
 
   for (let y = 0; y < maze.rows; y += 1) {
     for (let x = 0; x < maze.cols; x += 1) {
@@ -169,8 +174,8 @@ function renderPills(
         ctx.fill();
       } else if (pill === PILL.BONUS) {
         const r = Math.max(4, cell * 0.24 * pulse);
-        ctx.fillStyle = COLORS.PILL_BONUS;
-        ctx.strokeStyle = '#fef08a';
+        ctx.fillStyle = bonusColor;
+        ctx.strokeStyle = theme.text;
         ctx.lineWidth = 1.25;
         ctx.beginPath();
         ctx.moveTo(cx, cy - r);
@@ -183,8 +188,8 @@ function renderPills(
       } else if (pill === PILL.STAR) {
         if (isSpecialExpiring(specialPills?.starRemainingMs ?? 0, elapsedSec)) continue;
         const outerR = Math.max(5, cell * 0.34 * pulse);
-        ctx.fillStyle = COLORS.PILL_STAR;
-        ctx.strokeStyle = '#fbcfe8';
+        ctx.fillStyle = starColor;
+        ctx.strokeStyle = theme.text;
         ctx.lineWidth = 1.25;
         drawStar(ctx, cx, cy, outerR, outerR * 0.45);
         ctx.fill();
@@ -192,15 +197,15 @@ function renderPills(
       } else if (pill === PILL.LIFE) {
         if (isSpecialExpiring(specialPills?.lifeRemainingMs ?? 0, elapsedSec)) continue;
         const r = Math.max(6, cell * 0.34 * pulse);
-        ctx.fillStyle = 'rgba(74, 222, 128, 0.2)';
-        ctx.strokeStyle = COLORS.PILL_LIFE;
+        ctx.fillStyle = hexToRgba(lifeColor, 0.2);
+        ctx.strokeStyle = lifeColor;
         ctx.lineWidth = 1.75;
         ctx.beginPath();
         ctx.arc(cx, cy, r, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
 
-        ctx.fillStyle = COLORS.PILL_LIFE;
+        ctx.fillStyle = lifeColor;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.font = `700 ${Math.max(8, Math.round(cell * 0.34))}px ${fontFamily}`;
@@ -208,15 +213,15 @@ function renderPills(
       } else if (pill === PILL.SLOWDOWN) {
         if (isSpecialExpiring(specialPills?.slowdownRemainingMs ?? 0, elapsedSec)) continue;
         const r = Math.max(6, cell * 0.34 * pulse);
-        ctx.fillStyle = 'rgba(96, 165, 250, 0.2)';
-        ctx.strokeStyle = COLORS.PILL_SLOWDOWN;
+        ctx.fillStyle = hexToRgba(slowdownColor, 0.2);
+        ctx.strokeStyle = slowdownColor;
         ctx.lineWidth = 1.75;
         ctx.beginPath();
         ctx.arc(cx, cy, r, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
 
-        ctx.fillStyle = COLORS.PILL_SLOWDOWN;
+        ctx.fillStyle = slowdownColor;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.font = `700 ${Math.max(7, Math.round(cell * 0.28))}px ${fontFamily}`;
@@ -369,12 +374,29 @@ function renderGhosts(
 
     if (ghost.vulnerable) {
       const jitterX = isWarning && !reducedMotion ? Math.sin(elapsedSec * 45 + ghost.y) * cell * 0.04 : 0;
-      ctx.strokeStyle = flickerAlt ? theme.text : vulnerableColor;
+      const strokeColor = flickerAlt ? theme.text : vulnerableColor;
+      ctx.strokeStyle = strokeColor;
       ctx.fillStyle = flickerAlt ? 'rgba(226, 232, 240, 0.25)' : hexToRgba(vulnerableColor, 0.22);
       ctx.lineWidth = 2;
+      ctx.setLineDash([4, 3]);
       ctx.beginPath();
       ctx.arc(gx + jitterX, gy, radius, 0, Math.PI * 2);
       ctx.fill();
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Wavy scared mouth for non-color vulnerability cue
+      const mouthY = gy + radius * 0.34;
+      const mouthW = radius * 0.48;
+      const waveH = Math.max(1.5, radius * 0.14);
+      ctx.strokeStyle = strokeColor;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(gx + jitterX - mouthW, mouthY);
+      ctx.lineTo(gx + jitterX - mouthW * 0.5, mouthY - waveH);
+      ctx.lineTo(gx + jitterX, mouthY + waveH);
+      ctx.lineTo(gx + jitterX + mouthW * 0.5, mouthY - waveH);
+      ctx.lineTo(gx + jitterX + mouthW, mouthY);
       ctx.stroke();
     } else {
       ctx.fillStyle = ghostColor;
@@ -388,7 +410,7 @@ function renderGhosts(
     const eyeSpread = radius * 0.32;
     const eyeRadius = Math.max(1.5, radius * 0.16);
 
-    ctx.fillStyle = theme.bg;
+    ctx.fillStyle = ghost.vulnerable ? (flickerAlt ? theme.text : vulnerableColor) : theme.bg;
     ctx.beginPath();
     ctx.arc(gx - eyeSpread + eyeOffsetX, gy - radius * 0.1 + eyeOffsetY, eyeRadius, 0, Math.PI * 2);
     ctx.arc(gx + eyeSpread + eyeOffsetX, gy - radius * 0.1 + eyeOffsetY, eyeRadius, 0, Math.PI * 2);
@@ -396,7 +418,7 @@ function renderGhosts(
 
     if (slowdownMs > 0 && ghost.mode === 'active' && !ghost.vulnerable) {
       const floatY = reducedMotion ? 0 : Math.sin(elapsedSec * 5 + ghost.x) * 1.5;
-      ctx.fillStyle = COLORS.PILL_SLOWDOWN;
+      ctx.fillStyle = ghostPalette?.pillSlowdown ?? COLORS.PILL_SLOWDOWN;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'bottom';
       ctx.font = `700 ${Math.max(8, Math.round(cell * 0.32))}px ${fontFamily}`;
@@ -450,7 +472,8 @@ export function createRenderer(ctx) {
       theme,
       fontFamily,
       glowFactor,
-      reducedMotion
+      reducedMotion,
+      state.ghostPalette
     );
 
     if (!state.paused) {

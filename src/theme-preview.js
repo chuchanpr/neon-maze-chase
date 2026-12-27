@@ -150,4 +150,39 @@ export function renderThemePreview(canvas, theme, { glowIntensity = 'medium', gh
   ctx.arc(ghostX - eyeSpread, ghostY - ghostR * 0.1, eyeR, 0, Math.PI * 2);
   ctx.arc(ghostX + eyeSpread, ghostY - ghostR * 0.1, eyeR, 0, Math.PI * 2);
   ctx.fill();
+
+  // Vulnerable ghost at (8, 2) showing dashed outline + scared mouth
+  const vulnX = offsetX + 8.5 * cell;
+  const vulnY = offsetY + 2.5 * cell;
+  const vulnColor = ghostPalette?.vulnerable ?? COLORS.GHOST_VULNERABLE;
+  ctx.save();
+  ctx.strokeStyle = vulnColor;
+  ctx.fillStyle = hexToRgba(vulnColor, 0.22);
+  ctx.lineWidth = 1.75;
+  ctx.setLineDash([3, 2]);
+  ctx.beginPath();
+  ctx.arc(vulnX, vulnY, ghostR, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  ctx.fillStyle = vulnColor;
+  ctx.beginPath();
+  ctx.arc(vulnX - eyeSpread, vulnY - ghostR * 0.1, eyeR, 0, Math.PI * 2);
+  ctx.arc(vulnX + eyeSpread, vulnY - ghostR * 0.1, eyeR, 0, Math.PI * 2);
+  ctx.fill();
+
+  const mouthY = vulnY + ghostR * 0.34;
+  const mouthW = ghostR * 0.45;
+  const waveH = Math.max(1.2, ghostR * 0.14);
+  ctx.strokeStyle = vulnColor;
+  ctx.lineWidth = 1.25;
+  ctx.beginPath();
+  ctx.moveTo(vulnX - mouthW, mouthY);
+  ctx.lineTo(vulnX - mouthW * 0.5, mouthY - waveH);
+  ctx.lineTo(vulnX, mouthY + waveH);
+  ctx.lineTo(vulnX + mouthW * 0.5, mouthY - waveH);
+  ctx.lineTo(vulnX + mouthW, mouthY);
+  ctx.stroke();
+  ctx.restore();
 }
