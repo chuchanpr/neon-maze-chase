@@ -7,6 +7,7 @@ import { createMaze, normalizeOddSize, PILL, TILE } from './maze.js';
 import { createRenderer } from './renderer.js';
 import { clearHighScore, loadHighScore, saveHighScore } from './storage.js';
 import { createThemeManager } from './theme.js';
+import { renderThemePreview } from './theme-preview.js';
 
 const MAX_MOBILE_GRID_DIM = 55;
 
@@ -47,6 +48,7 @@ const prefsUi = {
   fontSelect: document.getElementById('pref-font-family'),
   colorBgInput: document.getElementById('pref-color-bg'),
   colorTextInput: document.getElementById('pref-color-text'),
+  themePreviewCanvas: document.getElementById('theme-preview-canvas'),
   clearBtn: document.getElementById('btn-clear-high-score'),
   status: document.getElementById('prefs-status'),
   resetBtn: document.getElementById('btn-prefs-reset'),
@@ -189,10 +191,16 @@ function syncThemeInputs() {
   if (prefsUi.colorTextInput) prefsUi.colorTextInput.value = activeColors.text;
 }
 
+function updateThemePreview() {
+  if (!isPrefsOpen() || !prefsUi.themePreviewCanvas) return;
+  renderThemePreview(prefsUi.themePreviewCanvas, state.theme);
+}
+
 const themeManager = createThemeManager({
   onChange: (resolved) => {
     state.theme = resolved;
     syncThemeInputs();
+    updateThemePreview();
   },
 });
 state.theme = themeManager.apply();
@@ -666,6 +674,7 @@ function openPrefsModal() {
   syncPrefsModalInputs();
   if (prefsUi.status) prefsUi.status.textContent = '';
   prefsUi.modal.hidden = false;
+  updateThemePreview();
 }
 
 function onGridSelectChange() {
@@ -737,6 +746,7 @@ function applyFontFamily(key) {
   prefs.fontFamily = FONT_PRESETS[key] ? key : 'monospace';
   state.fontFamily = stack;
   document.documentElement.style.setProperty('--font-family', stack);
+  updateThemePreview();
 }
 
 function resetPrefsToDefault() {
@@ -885,7 +895,10 @@ function init() {
   updateHud();
   syncAudioUi();
   applyFontFamily(prefs.fontFamily);
-  window.addEventListener('resize', syncCanvasSize);
+  window.addEventListener('resize', () => {
+    syncCanvasSize();
+    updateThemePreview();
+  });
   canvas.addEventListener('click', onCanvasTap);
   hud.soundToggle?.addEventListener('click', onHudSoundToggle);
   hud.volumeSlider?.addEventListener('input', onHudVolumeInput);
