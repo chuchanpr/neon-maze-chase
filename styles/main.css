@@ -983,7 +983,8 @@ body {
 
 :root[data-glow='off'] .hud,
 :root[data-glow='off'] .modal-card,
-:root[data-glow='off'] .theme-preview-dialog {
+:root[data-glow='off'] .theme-preview-dialog,
+.theme-preview[data-glow='off'] .theme-preview-dialog {
   box-shadow: none;
 }
 

@@ -197,12 +197,8 @@ function buildCustomPalette(bgHex, textHex, accentHex) {
   };
 }
 
-export function createThemeManager({ onChange } = {}) {
-  const mediaQuery = window.matchMedia
-    ? window.matchMedia('(prefers-color-scheme: dark)')
-    : null;
-
-  const state = {
+export function createDefaultThemeState() {
+  return {
     mode: 'system',
     preset: 'classic',
     wallColorMode: 'auto',
@@ -215,40 +211,73 @@ export function createThemeManager({ onChange } = {}) {
       light: { bg: '#ffffff', text: '#0f172a', accent: '#0284c7' },
     },
   };
+}
 
-  function getActiveScheme() {
-    if (state.mode === 'dark' || state.mode === 'light') return state.mode;
-    return mediaQuery && !mediaQuery.matches ? 'light' : 'dark';
+export function cloneThemeState(source) {
+  const base = createDefaultThemeState();
+  if (!source) return base;
+  return {
+    mode: source.mode === 'dark' || source.mode === 'light' ? source.mode : 'system',
+    preset: source.preset === 'custom' || THEME_PRESETS[source.preset] ? source.preset : 'classic',
+    wallColorMode: source.wallColorMode === 'custom' ? 'custom' : 'auto',
+    wallCustomColor: {
+      dark: source.wallCustomColor?.dark || base.wallCustomColor.dark,
+      light: source.wallCustomColor?.light || base.wallCustomColor.light,
+    },
+    customColors: {
+      dark: { ...base.customColors.dark, ...source.customColors?.dark },
+      light: { ...base.customColors.light, ...source.customColors?.light },
+    },
+  };
+}
+
+function getSchemeForMode(mode, mediaQuery) {
+  if (mode === 'dark' || mode === 'light') return mode;
+  return mediaQuery && !mediaQuery.matches ? 'light' : 'dark';
+}
+
+function resolveThemeFromState(themeState, scheme) {
+  let base;
+  if (themeState.preset === 'custom') {
+    const custom = themeState.customColors[scheme];
+    base = buildCustomPalette(custom.bg, custom.text, custom.accent);
+  } else {
+    const presetEntry = THEME_PRESETS[themeState.preset] ?? THEME_PRESETS.classic;
+    const entry = presetEntry[scheme];
+    const accent = themeState.customColors[scheme].accent || entry.accent;
+    base = {
+      isLight: scheme === 'light',
+      ...entry,
+      accent,
+      buttonText: suggestAccessibleTextColor(accent),
+    };
+  }
+
+  const wallStroke =
+    themeState.wallColorMode === 'custom' ? themeState.wallCustomColor[scheme] : null;
+  const wallGlow = wallStroke ? hexToRgba(wallStroke, 0.25) : null;
+
+  return {
+    ...base,
+    wallColorMode: themeState.wallColorMode,
+    wallStroke,
+    wallGlow,
+  };
+}
+
+export function createThemeManager({ onChange } = {}) {
+  const mediaQuery = window.matchMedia
+    ? window.matchMedia('(prefers-color-scheme: dark)')
+    : null;
+
+  let state = createDefaultThemeState();
+
+  function getActiveScheme(mode = state.mode) {
+    return getSchemeForMode(mode, mediaQuery);
   }
 
   function resolveTheme() {
-    const scheme = getActiveScheme();
-    let base;
-    if (state.preset === 'custom') {
-      const custom = state.customColors[scheme];
-      base = buildCustomPalette(custom.bg, custom.text, custom.accent);
-    } else {
-      const presetEntry = THEME_PRESETS[state.preset] ?? THEME_PRESETS.classic;
-      const entry = presetEntry[scheme];
-      const accent = state.customColors[scheme].accent || entry.accent;
-      base = {
-        isLight: scheme === 'light',
-        ...entry,
-        accent,
-        buttonText: suggestAccessibleTextColor(accent),
-      };
-    }
-
-    const wallStroke =
-      state.wallColorMode === 'custom' ? state.wallCustomColor[scheme] : null;
-    const wallGlow = wallStroke ? hexToRgba(wallStroke, 0.25) : null;
-
-    return {
-      ...base,
-      wallColorMode: state.wallColorMode,
-      wallStroke,
-      wallGlow,
-    };
+    return resolveThemeFromState(state, getActiveScheme());
   }
 
   function applyTheme() {
@@ -269,6 +298,8 @@ export function createThemeManager({ onChange } = {}) {
   function handleMediaChange() {
     if (state.mode === 'system') {
       applyTheme();
+    } else {
+      onChange?.(resolveTheme());
     }
   }
 
@@ -276,17 +307,19 @@ export function createThemeManager({ onChange } = {}) {
 
   return {
     getState: () => ({
-      mode: state.mode,
-      preset: state.preset,
-      wallColorMode: state.wallColorMode,
-      wallCustomColor: { ...state.wallCustomColor },
+      ...cloneThemeState(state),
       activeScheme: getActiveScheme(),
-      customColors: {
-        dark: { ...state.customColors.dark },
-        light: { ...state.customColors.light },
-      },
     }),
+    getActiveScheme: (mode) => getActiveScheme(mode),
+    resolveForState: (draftState) => {
+      const normalized = cloneThemeState(draftState);
+      return resolveThemeFromState(normalized, getActiveScheme(normalized.mode));
+    },
     getResolved: resolveTheme,
+    setState(nextState) {
+      state = cloneThemeState(nextState);
+      return applyTheme();
+    },
     setMode(mode) {
       if (mode !== 'system' && mode !== 'dark' && mode !== 'light') return;
       state.mode = mode;
@@ -321,10 +354,8 @@ export function createThemeManager({ onChange } = {}) {
       applyTheme();
     },
     resetCustomizations() {
-      state.wallColorMode = 'auto';
-      state.wallCustomColor = { dark: '#00f0ff', light: '#0284c7' };
-      state.mode = 'system';
-      this.setPreset('classic');
+      state = createDefaultThemeState();
+      applyTheme();
     },
     apply: applyTheme,
     destroy: () => {
