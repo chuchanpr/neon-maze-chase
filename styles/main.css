@@ -389,11 +389,6 @@ body {
   color: #ff2e63;
 }
 
-.contrast-status[data-pass='false'] .btn-compact {
-  color: inherit;
-  border-color: currentcolor;
-}
-
 .contrast-badge {
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -614,6 +609,11 @@ body {
 .btn-compact {
   padding: 4px 8px;
   font-size: 0.68rem;
+}
+
+.contrast-status[data-pass='false'] .btn-compact {
+  color: inherit;
+  border-color: currentcolor;
 }
 
 .btn-danger {
