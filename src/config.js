@@ -89,6 +89,8 @@ export const STORAGE = Object.freeze({
   COOKIE_MAX_AGE_SEC: 31536000,
   SETTINGS_KEY: 'nmc_settings',
   SETTINGS_SCHEMA_VERSION: 2,
+  STATS_KEY: 'nmc_stats',
+  STATS_SCHEMA_VERSION: 1,
 });
 
 export const AUDIO = Object.freeze({
@@ -174,6 +176,55 @@ export const COLOR_PALETTES = Object.freeze({
 });
 
 export const GHOST_PALETTES = COLOR_PALETTES;
+
+export const GHOST_STYLES = Object.freeze({
+  classic: 'Classic',
+  scalloped: 'Retro Scalloped',
+  'neon-ring': 'Neon Ring',
+});
+
+export const ACCESSIBILITY_PRESETS = Object.freeze({
+  standard: Object.freeze({
+    label: 'Standard',
+    description: 'Classic Neon palette, Medium glow, System motion, 100% UI scale, and Normal pills.',
+    ghostPalette: 'classic',
+    glowIntensity: 'medium',
+    animationMode: 'system',
+    uiScale: 1,
+    pillVisibility: 'normal',
+  }),
+  'high-contrast': Object.freeze({
+    label: 'High Contrast',
+    description: 'High Contrast palette, High glow, 115% UI scale, and Enhanced pill visibility.',
+    ghostPalette: 'high-contrast',
+    glowIntensity: 'high',
+    animationMode: 'system',
+    uiScale: 1.15,
+    pillVisibility: 'enhanced',
+  }),
+  colorblind: Object.freeze({
+    label: 'Colorblind-Safe',
+    description: 'Okabe-Ito Colorblind-Safe palette, Medium glow, and Enhanced pill visibility.',
+    ghostPalette: 'colorblind',
+    glowIntensity: 'medium',
+    animationMode: 'system',
+    uiScale: 1,
+    pillVisibility: 'enhanced',
+  }),
+  'reduced-motion': Object.freeze({
+    label: 'Low Motion',
+    description: 'Reduced animations (no strobe/pulse/trails) with Low glow intensity.',
+    ghostPalette: 'classic',
+    glowIntensity: 'low',
+    animationMode: 'reduced',
+    uiScale: 1,
+    pillVisibility: 'normal',
+  }),
+});
+
+export const DPAD_POSITIONS = Object.freeze(['center', 'left', 'right']);
+
+export const DPAD_SIZES = Object.freeze(['compact', 'standard', 'large']);
 
 export const GLOW_LEVELS = Object.freeze({
   off: 0,

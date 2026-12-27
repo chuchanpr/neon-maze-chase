@@ -19,9 +19,11 @@ const KNOWN_LEGACY_PREF_KEYS = new Set([
   'confirmRestart',
   'fontFamily',
   'ghostPalette',
+  'ghostStyle',
   'glowIntensity',
   'animationMode',
   'uiScale',
+  'accessibilityPreset',
   'difficulty',
   'ghostSpeed',
   'ghostAggression',
@@ -31,6 +33,8 @@ const KNOWN_LEGACY_PREF_KEYS = new Set([
   'extraLives',
   'keybinds',
   'touchMode',
+  'dpadPosition',
+  'dpadSize',
   'swipeSensitivity',
   'gamepadStyle',
   'gamepadVibration',
@@ -177,4 +181,56 @@ export function saveSettings(settings) {
   } catch {
     return false;
   }
+}
+
+function clampNonNegativeInt(value, fallback = 0) {
+  return Number.isSafeInteger(value) && value >= 0 ? value : fallback;
+}
+
+export function createDefaultStats() {
+  return {
+    version: STORAGE.STATS_SCHEMA_VERSION,
+    gamesPlayed: 0,
+    bestLevel: 0,
+    ghostsCaught: 0,
+    pillsCollected: 0,
+    levelsCleared: 0,
+  };
+}
+
+export function sanitizeStats(raw) {
+  const base = createDefaultStats();
+  if (!isPlainObject(raw)) return base;
+  base.gamesPlayed = clampNonNegativeInt(raw.gamesPlayed, 0);
+  base.bestLevel = clampNonNegativeInt(raw.bestLevel, 0);
+  base.ghostsCaught = clampNonNegativeInt(raw.ghostsCaught, 0);
+  base.pillsCollected = clampNonNegativeInt(raw.pillsCollected, 0);
+  base.levelsCleared = clampNonNegativeInt(raw.levelsCleared, 0);
+  return base;
+}
+
+export function loadStats() {
+  try {
+    const raw = window.localStorage.getItem(STORAGE.STATS_KEY);
+    if (!raw) return createDefaultStats();
+    return sanitizeStats(JSON.parse(raw));
+  } catch {
+    return createDefaultStats();
+  }
+}
+
+export function saveStats(stats) {
+  try {
+    const sanitized = sanitizeStats(stats);
+    window.localStorage.setItem(STORAGE.STATS_KEY, JSON.stringify(sanitized));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function clearStats() {
+  const empty = createDefaultStats();
+  saveStats(empty);
+  return empty;
 }

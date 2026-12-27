@@ -93,6 +93,20 @@
         <button
           type="button"
           class="hud-btn hud-icon-btn"
+          id="btn-stats"
+          aria-label="Statistics"
+          aria-haspopup="dialog"
+          title="Statistics"
+        >
+          <svg class="hud-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="20" x2="18" y2="10"></line>
+            <line x1="12" y1="20" x2="12" y2="4"></line>
+            <line x1="6" y1="20" x2="6" y2="14"></line>
+          </svg>
+        </button>
+        <button
+          type="button"
+          class="hud-btn hud-icon-btn"
           id="btn-help"
           aria-label="How to Play"
           aria-haspopup="dialog"
@@ -226,6 +240,21 @@
               </select>
             </div>
 
+            <div class="pref-row">
+              <div class="pref-label-wrap">
+                <svg class="pref-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M9 10h.01M15 10h.01M12 2a8 8 0 0 0-8 8v12l3-3 2.5 2.5L12 19l2.5 2.5L17 19l3 3V10a8 8 0 0 0-8-8z"></path>
+                </svg>
+                <label class="pref-label" for="pref-ghost-style">GHOST STYLE</label>
+                <span class="pref-default">Default: Classic</span>
+              </div>
+              <select class="pref-select" id="pref-ghost-style">
+                <option value="classic" selected>Classic</option>
+                <option value="scalloped">Retro Scalloped</option>
+                <option value="neon-ring">Neon Ring</option>
+              </select>
+            </div>
+
             <div class="pref-colors-grid">
               <div class="pref-row">
                 <div class="pref-label-wrap">
@@ -327,6 +356,21 @@
         <div class="prefs-tab-panel" id="panel-accessibility" role="tabpanel" aria-labelledby="tab-accessibility" hidden>
           <section class="pref-section" aria-labelledby="pref-sec-a11y">
             <h3 class="pref-section-title" id="pref-sec-a11y">VISUAL &amp; MOTION ACCESSIBILITY</h3>
+
+            <div class="pref-row">
+              <div class="pref-label-wrap">
+                <label class="pref-label" for="pref-accessibility-preset">ACCESSIBILITY PRESET</label>
+                <span class="pref-desc" id="pref-a11y-preset-desc">Classic Neon palette, Medium glow, System motion, 100% UI scale, and Normal pills.</span>
+                <span class="pref-default">Default: Standard</span>
+              </div>
+              <select class="pref-select" id="pref-accessibility-preset">
+                <option value="standard" selected>Standard</option>
+                <option value="high-contrast">High Contrast</option>
+                <option value="colorblind">Colorblind-Safe</option>
+                <option value="reduced-motion">Low Motion</option>
+                <option value="custom">Custom</option>
+              </select>
+            </div>
 
             <div class="pref-row">
               <div class="pref-label-wrap">
@@ -748,6 +792,31 @@
 
             <div class="pref-row">
               <div class="pref-label-wrap">
+                <label class="pref-label" for="pref-dpad-position">D-PAD POSITION</label>
+                <span class="pref-desc">Aligns the on-screen D-pad for centered or one-handed thumb play.</span>
+                <span class="pref-default">Default: Center</span>
+              </div>
+              <select class="pref-select" id="pref-dpad-position">
+                <option value="center" selected>Center</option>
+                <option value="left">Left</option>
+                <option value="right">Right</option>
+              </select>
+            </div>
+
+            <div class="pref-row">
+              <div class="pref-label-wrap">
+                <label class="pref-label" for="pref-dpad-size">D-PAD SIZE</label>
+                <span class="pref-default">Default: Standard</span>
+              </div>
+              <select class="pref-select" id="pref-dpad-size">
+                <option value="compact">Compact</option>
+                <option value="standard" selected>Standard</option>
+                <option value="large">Large</option>
+              </select>
+            </div>
+
+            <div class="pref-row">
+              <div class="pref-label-wrap">
                 <label class="pref-label" for="pref-swipe-sensitivity">SWIPE SENSITIVITY</label>
                 <span class="pref-desc">Higher sensitivity triggers turns with shorter finger swipes.</span>
                 <span class="pref-default">Default: Normal</span>
@@ -802,6 +871,82 @@
         <div class="modal-actions-right">
           <button type="button" class="btn-secondary" id="btn-prefs-cancel">CANCEL</button>
           <button type="button" class="btn-primary" id="btn-prefs-apply">APPLY SETTINGS</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="stats-modal" role="dialog" aria-modal="true" aria-labelledby="stats-title" hidden>
+    <div class="modal-panel">
+      <h2 class="modal-title" id="stats-title">
+        <svg class="modal-title-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="18" y1="20" x2="18" y2="10"></line>
+          <line x1="12" y1="20" x2="12" y2="4"></line>
+          <line x1="6" y1="20" x2="6" y2="14"></line>
+        </svg>
+        <span>STATISTICS</span>
+      </h2>
+
+      <section class="pref-section" aria-label="Lifetime statistics">
+        <h3 class="pref-section-title">LIFETIME</h3>
+        <div class="stats-grid">
+          <div class="stat-card">
+            <span class="stat-label">GAMES PLAYED</span>
+            <span class="stat-value" id="stat-games-played">0</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">HIGH SCORE</span>
+            <span class="stat-value" id="stat-high-score">0</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">BEST LEVEL</span>
+            <span class="stat-value" id="stat-best-level">0</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">GHOSTS CAUGHT</span>
+            <span class="stat-value" id="stat-ghosts-caught">0</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">PILLS COLLECTED</span>
+            <span class="stat-value" id="stat-pills-collected">0</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">LEVELS CLEARED</span>
+            <span class="stat-value" id="stat-levels-cleared">0</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="pref-section" aria-label="Current run statistics">
+        <h3 class="pref-section-title">CURRENT RUN</h3>
+        <div class="stats-grid">
+          <div class="stat-card">
+            <span class="stat-label">SCORE</span>
+            <span class="stat-value" id="stat-run-score">0</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">LEVEL</span>
+            <span class="stat-value" id="stat-run-level">1</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">GHOSTS CAUGHT</span>
+            <span class="stat-value" id="stat-run-ghosts">0</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">PILLS COLLECTED</span>
+            <span class="stat-value" id="stat-run-pills">0</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">LEVELS CLEARED</span>
+            <span class="stat-value" id="stat-run-levels">0</span>
+          </div>
+        </div>
+      </section>
+
+      <div class="modal-actions">
+        <button type="button" class="btn-danger" id="btn-stats-reset">RESET STATS</button>
+        <div class="modal-actions-right">
+          <button type="button" class="btn-primary" id="btn-stats-close">CLOSE</button>
         </div>
       </div>
     </div>

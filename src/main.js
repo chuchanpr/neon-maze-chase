@@ -1,12 +1,16 @@
 import { createAudioEngine } from './audio.js';
 import {
+  ACCESSIBILITY_PRESETS,
   AUDIO,
   COLORS,
   DEFAULT_KEYBINDS,
   DIFFICULTY_PRESETS,
+  DPAD_POSITIONS,
+  DPAD_SIZES,
   FONT_PRESETS,
   GAMEPAD_BUTTON_LABELS,
   GHOST_PALETTES,
+  GHOST_STYLES,
   GLOW_LEVELS,
   GRID,
   SCORING,
@@ -22,13 +26,16 @@ import { createMaze, normalizeOddSize, PILL, TILE } from './maze.js';
 import { createRenderer } from './renderer.js';
 import {
   clearHighScore,
+  clearStats,
   hasSeenTutorial,
   loadHighScore,
   loadSettings,
+  loadStats,
   markTutorialSeen,
   migrateSettingsPayload,
   saveHighScore,
   saveSettings,
+  saveStats,
 } from './storage.js';
 import {
   THEME_PRESETS,
@@ -81,6 +88,24 @@ const helpUi = {
   touchGamepad: document.getElementById('help-touch-gamepad'),
 };
 
+const statsUi = {
+  openBtn: document.getElementById('btn-stats'),
+  modal: document.getElementById('stats-modal'),
+  closeBtn: document.getElementById('btn-stats-close'),
+  resetBtn: document.getElementById('btn-stats-reset'),
+  gamesPlayed: document.getElementById('stat-games-played'),
+  highScore: document.getElementById('stat-high-score'),
+  bestLevel: document.getElementById('stat-best-level'),
+  ghostsCaught: document.getElementById('stat-ghosts-caught'),
+  pillsCollected: document.getElementById('stat-pills-collected'),
+  levelsCleared: document.getElementById('stat-levels-cleared'),
+  runScore: document.getElementById('stat-run-score'),
+  runLevel: document.getElementById('stat-run-level'),
+  runGhosts: document.getElementById('stat-run-ghosts'),
+  runPills: document.getElementById('stat-run-pills'),
+  runLevels: document.getElementById('stat-run-levels'),
+};
+
 const restartConfirmUi = {
   modal: document.getElementById('restart-confirm-modal'),
   confirmBtn: document.getElementById('btn-restart-confirm'),
@@ -128,6 +153,9 @@ const prefsUi = {
   colorAccentInput: document.getElementById('pref-color-accent'),
   wallModeSelect: document.getElementById('pref-wall-mode'),
   colorWallInput: document.getElementById('pref-color-wall'),
+  ghostStyleSelect: document.getElementById('pref-ghost-style'),
+  accessibilityPresetSelect: document.getElementById('pref-accessibility-preset'),
+  a11yPresetDesc: document.getElementById('pref-a11y-preset-desc'),
   ghostPaletteSelect: document.getElementById('pref-ghost-palette'),
   glowSelect: document.getElementById('pref-glow-intensity'),
   animationSelect: document.getElementById('pref-animation-mode'),
@@ -160,6 +188,8 @@ const prefsUi = {
   keybindButtons: Array.from(document.querySelectorAll('[data-key-action]')),
   keysResetBtn: document.getElementById('btn-keys-reset'),
   touchModeSelect: document.getElementById('pref-touch-mode'),
+  dpadPositionSelect: document.getElementById('pref-dpad-position'),
+  dpadSizeSelect: document.getElementById('pref-dpad-size'),
   swipeSensitivitySelect: document.getElementById('pref-swipe-sensitivity'),
   gamepadStyleSelect: document.getElementById('pref-gamepad-style'),
   gamepadVibrationToggle: document.getElementById('pref-gamepad-vibration'),
@@ -180,9 +210,11 @@ const DEFAULT_PREFS = Object.freeze({
   confirmRestart: false,
   fontFamily: 'google-sans',
   ghostPalette: 'classic',
+  ghostStyle: 'classic',
   glowIntensity: 'medium',
   animationMode: 'system',
   uiScale: 1,
+  accessibilityPreset: 'standard',
   difficulty: 'normal',
   ghostSpeed: 1,
   ghostAggression: 'normal',
@@ -192,6 +224,8 @@ const DEFAULT_PREFS = Object.freeze({
   extraLives: true,
   keybinds: Object.freeze({ ...DEFAULT_KEYBINDS }),
   touchMode: 'swipe',
+  dpadPosition: 'center',
+  dpadSize: 'standard',
   swipeSensitivity: 'normal',
   gamepadStyle: 'generic',
   gamepadVibration: true,
@@ -230,6 +264,7 @@ function sanitizePrefs(raw) {
   if (typeof raw.confirmRestart === 'boolean') base.confirmRestart = raw.confirmRestart;
   if (FONT_PRESETS[raw.fontFamily]) base.fontFamily = raw.fontFamily;
   if (GHOST_PALETTES[raw.ghostPalette]) base.ghostPalette = raw.ghostPalette;
+  if (GHOST_STYLES[raw.ghostStyle]) base.ghostStyle = raw.ghostStyle;
   if (Object.hasOwn(GLOW_LEVELS, raw.glowIntensity)) base.glowIntensity = raw.glowIntensity;
   if (raw.animationMode === 'system' || raw.animationMode === 'full' || raw.animationMode === 'reduced') {
     base.animationMode = raw.animationMode;
@@ -246,6 +281,8 @@ function sanitizePrefs(raw) {
   if (raw.touchMode === 'swipe' || raw.touchMode === 'dpad' || raw.touchMode === 'both') {
     base.touchMode = raw.touchMode;
   }
+  if (DPAD_POSITIONS.includes(raw.dpadPosition)) base.dpadPosition = raw.dpadPosition;
+  if (DPAD_SIZES.includes(raw.dpadSize)) base.dpadSize = raw.dpadSize;
   if (['low', 'normal', 'high'].includes(raw.swipeSensitivity)) {
     base.swipeSensitivity = raw.swipeSensitivity;
   }
@@ -260,12 +297,14 @@ function sanitizePrefs(raw) {
     }
   }
   base.difficulty = detectMatchingDifficulty(base);
+  base.accessibilityPreset = detectMatchingAccessibilityPreset(base);
   return base;
 }
 
 const prefersReducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
 const savedSettings = loadSettings();
 const prefs = sanitizePrefs(savedSettings?.prefs);
+let lifetimeStats = loadStats();
 
 const audio = createAudioEngine({
   enabled: prefs.soundEnabled,
@@ -397,9 +436,16 @@ const state = {
   heroHouseImmune: false,
   fontFamily: FONT_PRESETS['google-sans'],
   ghostPalette: GHOST_PALETTES.classic,
+  ghostStyle: prefs.ghostStyle,
   glowIntensity: 'medium',
   reducedMotion: false,
   pillVisibility: prefs.pillVisibility,
+  runStarted: !prefs.pauseAtLevelStart,
+  sessionStats: {
+    ghostsCaught: 0,
+    pillsCollected: 0,
+    levelsCleared: 0,
+  },
   theme: null,
   input: null,
 };
@@ -534,6 +580,7 @@ function updateThemePreview() {
   renderThemePreview(prefsUi.themePreviewCanvas, draftTheme, {
     glowIntensity: draftGlow,
     ghostPalette: draftPalette,
+    ghostStyle: prefsUi.ghostStyleSelect?.value || draftPrefs?.ghostStyle || prefs.ghostStyle,
     level: state.level,
   });
 }
@@ -567,14 +614,19 @@ function isRestartConfirmOpen() {
   return Boolean(restartConfirmUi.modal && !restartConfirmUi.modal.hidden);
 }
 
+function isStatsOpen() {
+  return Boolean(statsUi.modal && !statsUi.modal.hidden);
+}
+
 function isAnyModalOpen() {
-  return isPrefsOpen() || isHelpOpen() || isTutorialOpen() || isRestartConfirmOpen();
+  return isPrefsOpen() || isHelpOpen() || isTutorialOpen() || isRestartConfirmOpen() || isStatsOpen();
 }
 
 function getActiveModal() {
   if (isRestartConfirmOpen()) return restartConfirmUi.modal;
   if (isTutorialOpen()) return tutorialUi.modal;
   if (isHelpOpen()) return helpUi.modal;
+  if (isStatsOpen()) return statsUi.modal;
   if (isPrefsOpen()) return prefsUi.modal;
   return null;
 }
@@ -824,11 +876,65 @@ function resetPositions() {
   }
 }
 
+function recordRunStartIfNeeded() {
+  let changed = false;
+  if (!state.runStarted) {
+    state.runStarted = true;
+    lifetimeStats.gamesPlayed += 1;
+    changed = true;
+  }
+  if (state.level > lifetimeStats.bestLevel) {
+    lifetimeStats.bestLevel = state.level;
+    changed = true;
+  }
+  if (changed) saveStats(lifetimeStats);
+}
+
+function syncStatsModal() {
+  if (statsUi.gamesPlayed) statsUi.gamesPlayed.textContent = String(lifetimeStats.gamesPlayed);
+  if (statsUi.highScore) statsUi.highScore.textContent = String(state.highScore);
+  if (statsUi.bestLevel) statsUi.bestLevel.textContent = String(lifetimeStats.bestLevel);
+  if (statsUi.ghostsCaught) statsUi.ghostsCaught.textContent = String(lifetimeStats.ghostsCaught);
+  if (statsUi.pillsCollected) statsUi.pillsCollected.textContent = String(lifetimeStats.pillsCollected);
+  if (statsUi.levelsCleared) statsUi.levelsCleared.textContent = String(lifetimeStats.levelsCleared);
+  if (statsUi.runScore) statsUi.runScore.textContent = String(state.score);
+  if (statsUi.runLevel) statsUi.runLevel.textContent = String(state.level);
+  if (statsUi.runGhosts) statsUi.runGhosts.textContent = String(state.sessionStats.ghostsCaught);
+  if (statsUi.runPills) statsUi.runPills.textContent = String(state.sessionStats.pillsCollected);
+  if (statsUi.runLevels) statsUi.runLevels.textContent = String(state.sessionStats.levelsCleared);
+}
+
+function openStatsModal() {
+  if (!statsUi.modal || isStatsOpen()) return;
+  if (!isAnyModalOpen()) {
+    wasPausedBeforeModal = state.paused;
+    state.paused = true;
+  }
+  syncStatsModal();
+  prepareModalOpen(statsUi.modal, statsUi.closeBtn);
+}
+
+function closeStatsModal() {
+  if (!statsUi.modal || !isStatsOpen()) return;
+  finalizeModalClose(statsUi.modal);
+  if (!state.gameOver && !isAnyModalOpen()) {
+    state.paused = wasPausedBeforeModal;
+  }
+}
+
+function onResetStats() {
+  lifetimeStats = clearStats();
+  state.sessionStats = { ghostsCaught: 0, pillsCollected: 0, levelsCleared: 0 };
+  syncStatsModal();
+  announceGameEvent('Statistics reset.');
+}
+
 function resumeFromPause() {
   const wasAwaiting = state.awaitingLevelStart;
   state.paused = false;
   state.awaitingLevelStart = false;
   state.heroResumeAnimMs = TIMINGS.HERO_RESUME_ANIM_MS;
+  recordRunStartIfNeeded();
   announceGameEvent(wasAwaiting ? `Level ${state.level} started.` : 'Game resumed.');
 }
 
@@ -840,6 +946,10 @@ function pauseGame() {
 
 function advanceLevel() {
   state.level += 1;
+  if (state.level > lifetimeStats.bestLevel) {
+    lifetimeStats.bestLevel = state.level;
+    saveStats(lifetimeStats);
+  }
   state.levelClearBonusLife = false;
   state.levelAnnounceMs = LEVEL_ANNOUNCE_DURATION_MS;
   state.heroResumeAnimMs = 0;
@@ -868,6 +978,9 @@ function restartGame() {
   state.levelClearBonusLife = false;
   state.overdriveMaxMs = getOverdriveDurationMs(state.level);
   state.slowdownMs = 0;
+  state.runStarted = !prefs.pauseAtLevelStart;
+  state.sessionStats = { ghostsCaught: 0, pillsCollected: 0, levelsCleared: 0 };
+  if (state.runStarted) recordRunStartIfNeeded();
   state.maze = createMaze(state.level, undefined, getMazeOptions());
   syncCanvasSize();
   state.input?.clearBuffer();
@@ -899,6 +1012,9 @@ function handleGhostCollisions() {
       const pts = SCORING.GHOST_COMBO[idx];
       addScore(pts);
       state.ghostComboIndex += 1;
+      state.sessionStats.ghostsCaught += 1;
+      lifetimeStats.ghostsCaught += 1;
+      saveStats(lifetimeStats);
       announceGameEvent(`Ghost eaten. Plus ${pts} points.`);
       state.input?.rumble(100, 0.35, 0.2);
       if (ghost.mode === 'active') {
@@ -1041,6 +1157,9 @@ function update(dt) {
     addScore(result.scoreDelta);
   }
   if (result.consumedPill !== PILL.NONE) {
+    state.sessionStats.pillsCollected += 1;
+    lifetimeStats.pillsCollected += 1;
+    saveStats(lifetimeStats);
     if (result.consumedPill === PILL.STANDARD) {
       audio.playStandardPill();
     } else {
@@ -1092,6 +1211,9 @@ function update(dt) {
   }
 
   if (state.maze.getRemainingStandardPills() === 0) {
+    state.sessionStats.levelsCleared += 1;
+    lifetimeStats.levelsCleared += 1;
+    saveStats(lifetimeStats);
     state.levelClearMs = LEVEL_CLEAR_DURATION_MS;
     state.levelClearBonusLife = false;
     if (prefs.extraLives && state.level >= 2 && state.level % 2 === 0 && state.lives < SCORING.MAX_LIVES) {
@@ -1311,6 +1433,8 @@ function syncControlHints() {
 function syncTouchDpadVisibility() {
   if (!touchDpadEl) return;
   touchDpadEl.hidden = prefs.touchMode === 'swipe';
+  touchDpadEl.dataset.dpadPos = prefs.dpadPosition;
+  touchDpadEl.dataset.dpadSize = prefs.dpadSize;
 }
 
 function updateGamepadStatus() {
@@ -1338,6 +1462,49 @@ function syncKeybindButtons() {
       capturingAction === action ? 'Press a key...' : formatKeyLabel(sourceKeys[action]);
     btn.dataset.capturing = capturingAction === action ? 'true' : 'false';
   }
+}
+
+function detectMatchingAccessibilityPreset(p) {
+  for (const [key, preset] of Object.entries(ACCESSIBILITY_PRESETS)) {
+    if (
+      p.ghostPalette === preset.ghostPalette &&
+      p.glowIntensity === preset.glowIntensity &&
+      p.animationMode === preset.animationMode &&
+      p.uiScale === preset.uiScale &&
+      p.pillVisibility === preset.pillVisibility
+    ) {
+      return key;
+    }
+  }
+  return 'custom';
+}
+
+function syncAccessibilityPresetDesc(presetKey) {
+  if (!prefsUi.a11yPresetDesc) return;
+  const preset = ACCESSIBILITY_PRESETS[presetKey];
+  prefsUi.a11yPresetDesc.textContent = preset
+    ? preset.description
+    : 'Custom combination of palette, glow, motion, UI scale, and pill visibility.';
+}
+
+function applyAccessibilityPresetToDraft(presetKey) {
+  if (!draftPrefs) return;
+  const preset = ACCESSIBILITY_PRESETS[presetKey];
+  if (!preset) {
+    draftPrefs.accessibilityPreset = 'custom';
+    syncAccessibilityPresetDesc('custom');
+    updateUnsavedIndicator();
+    return;
+  }
+  draftPrefs.accessibilityPreset = presetKey;
+  draftPrefs.ghostPalette = preset.ghostPalette;
+  draftPrefs.glowIntensity = preset.glowIntensity;
+  draftPrefs.animationMode = preset.animationMode;
+  draftPrefs.uiScale = preset.uiScale;
+  draftPrefs.pillVisibility = preset.pillVisibility;
+  draftPrefs.difficulty = detectMatchingDifficulty(draftPrefs);
+  syncPrefsModalInputs();
+  updateThemePreview();
 }
 
 function detectMatchingDifficulty(p) {
@@ -1419,11 +1586,20 @@ function syncPrefsModalInputs() {
   setToggleState(prefsUi.pauseLevelStartCheckbox, sourcePrefs.pauseAtLevelStart);
   setToggleState(prefsUi.confirmRestart, sourcePrefs.confirmRestart);
   if (prefsUi.fontSelect) prefsUi.fontSelect.value = sourcePrefs.fontFamily;
+  if (prefsUi.ghostStyleSelect) prefsUi.ghostStyleSelect.value = sourcePrefs.ghostStyle;
+  if (prefsUi.accessibilityPresetSelect) {
+    const matchedA11y = detectMatchingAccessibilityPreset(sourcePrefs);
+    sourcePrefs.accessibilityPreset = matchedA11y;
+    prefsUi.accessibilityPresetSelect.value = matchedA11y;
+    syncAccessibilityPresetDesc(matchedA11y);
+  }
   if (prefsUi.ghostPaletteSelect) prefsUi.ghostPaletteSelect.value = sourcePrefs.ghostPalette;
   if (prefsUi.glowSelect) prefsUi.glowSelect.value = sourcePrefs.glowIntensity;
   if (prefsUi.animationSelect) prefsUi.animationSelect.value = sourcePrefs.animationMode;
   if (prefsUi.uiScaleSelect) prefsUi.uiScaleSelect.value = String(sourcePrefs.uiScale);
   if (prefsUi.touchModeSelect) prefsUi.touchModeSelect.value = sourcePrefs.touchMode;
+  if (prefsUi.dpadPositionSelect) prefsUi.dpadPositionSelect.value = sourcePrefs.dpadPosition;
+  if (prefsUi.dpadSizeSelect) prefsUi.dpadSizeSelect.value = sourcePrefs.dpadSize;
   if (prefsUi.swipeSensitivitySelect) prefsUi.swipeSensitivitySelect.value = sourcePrefs.swipeSensitivity;
   if (prefsUi.gamepadStyleSelect) prefsUi.gamepadStyleSelect.value = sourcePrefs.gamepadStyle;
   setToggleState(prefsUi.gamepadVibrationToggle, sourcePrefs.gamepadVibration);
@@ -1493,6 +1669,8 @@ function readDraftSnapshot() {
   if (prefsUi.gameSpeedSelect) base.gameSpeed = Number(prefsUi.gameSpeedSelect.value) || 1;
   if (prefsUi.extraLivesToggle) base.extraLives = getToggleState(prefsUi.extraLivesToggle);
   if (prefsUi.touchModeSelect) base.touchMode = prefsUi.touchModeSelect.value;
+  if (prefsUi.dpadPositionSelect) base.dpadPosition = prefsUi.dpadPositionSelect.value;
+  if (prefsUi.dpadSizeSelect) base.dpadSize = prefsUi.dpadSizeSelect.value;
   if (prefsUi.swipeSensitivitySelect) base.swipeSensitivity = prefsUi.swipeSensitivitySelect.value;
   if (prefsUi.gamepadStyleSelect) base.gamepadStyle = prefsUi.gamepadStyleSelect.value;
   if (prefsUi.gamepadVibrationToggle) base.gamepadVibration = getToggleState(prefsUi.gamepadVibrationToggle);
@@ -1506,11 +1684,13 @@ function readDraftSnapshot() {
   if (prefsUi.pauseLevelStartCheckbox) base.pauseAtLevelStart = getToggleState(prefsUi.pauseLevelStartCheckbox);
   if (prefsUi.confirmRestart) base.confirmRestart = getToggleState(prefsUi.confirmRestart);
   if (prefsUi.fontSelect) base.fontFamily = prefsUi.fontSelect.value;
+  if (prefsUi.ghostStyleSelect) base.ghostStyle = prefsUi.ghostStyleSelect.value;
   if (prefsUi.ghostPaletteSelect) base.ghostPalette = prefsUi.ghostPaletteSelect.value;
   if (prefsUi.glowSelect) base.glowIntensity = prefsUi.glowSelect.value;
   if (prefsUi.animationSelect) base.animationMode = prefsUi.animationSelect.value;
   if (prefsUi.uiScaleSelect) base.uiScale = Number(prefsUi.uiScaleSelect.value) || 1;
   base.difficulty = detectMatchingDifficulty(base);
+  base.accessibilityPreset = detectMatchingAccessibilityPreset(base);
   return base;
 }
 
@@ -1683,8 +1863,14 @@ function applyPrefs() {
   if (prefsUi.touchModeSelect) {
     prefs.touchMode = prefsUi.touchModeSelect.value;
     state.input?.setTouchMode(prefs.touchMode);
-    syncTouchDpadVisibility();
   }
+  if (prefsUi.dpadPositionSelect && DPAD_POSITIONS.includes(prefsUi.dpadPositionSelect.value)) {
+    prefs.dpadPosition = prefsUi.dpadPositionSelect.value;
+  }
+  if (prefsUi.dpadSizeSelect && DPAD_SIZES.includes(prefsUi.dpadSizeSelect.value)) {
+    prefs.dpadSize = prefsUi.dpadSizeSelect.value;
+  }
+  syncTouchDpadVisibility();
   if (prefsUi.swipeSensitivitySelect) {
     prefs.swipeSensitivity = prefsUi.swipeSensitivitySelect.value;
     state.input?.setSwipeSensitivity(prefs.swipeSensitivity);
@@ -1731,10 +1917,12 @@ function applyPrefs() {
   if (prefsUi.fontSelect) {
     applyFontFamily(prefsUi.fontSelect.value);
   }
+  if (prefsUi.ghostStyleSelect) applyGhostStyle(prefsUi.ghostStyleSelect.value);
   if (prefsUi.ghostPaletteSelect) applyGhostPalette(prefsUi.ghostPaletteSelect.value);
   if (prefsUi.glowSelect) applyGlowIntensity(prefsUi.glowSelect.value);
   if (prefsUi.animationSelect) applyAnimationMode(prefsUi.animationSelect.value);
   if (prefsUi.uiScaleSelect) applyUiScale(prefsUi.uiScaleSelect.value);
+  prefs.accessibilityPreset = detectMatchingAccessibilityPreset(prefs);
   syncAudioUi();
   syncControlHints();
   persistCurrentSettings();
@@ -1754,6 +1942,12 @@ function applyFontFamily(key) {
   prefs.fontFamily = FONT_PRESETS[key] ? key : 'monospace';
   state.fontFamily = stack;
   document.documentElement.style.setProperty('--font-family', stack);
+}
+
+function applyGhostStyle(styleKey) {
+  const valid = GHOST_STYLES[styleKey] ? styleKey : 'classic';
+  prefs.ghostStyle = valid;
+  state.ghostStyle = valid;
 }
 
 function applyGhostPalette(key) {
@@ -1800,16 +1994,24 @@ function resetThemeToDefault({ silent = false } = {}) {
   draftThemeState = createDefaultThemeState();
   if (draftPrefs) {
     draftPrefs.fontFamily = DEFAULT_PREFS.fontFamily;
+    draftPrefs.ghostStyle = DEFAULT_PREFS.ghostStyle;
     draftPrefs.ghostPalette = DEFAULT_PREFS.ghostPalette;
     draftPrefs.glowIntensity = DEFAULT_PREFS.glowIntensity;
     draftPrefs.animationMode = DEFAULT_PREFS.animationMode;
     draftPrefs.uiScale = DEFAULT_PREFS.uiScale;
+    draftPrefs.accessibilityPreset = detectMatchingAccessibilityPreset(draftPrefs);
   }
   if (prefsUi.fontSelect) prefsUi.fontSelect.value = DEFAULT_PREFS.fontFamily;
+  if (prefsUi.ghostStyleSelect) prefsUi.ghostStyleSelect.value = DEFAULT_PREFS.ghostStyle;
   if (prefsUi.ghostPaletteSelect) prefsUi.ghostPaletteSelect.value = DEFAULT_PREFS.ghostPalette;
   if (prefsUi.glowSelect) prefsUi.glowSelect.value = DEFAULT_PREFS.glowIntensity;
   if (prefsUi.animationSelect) prefsUi.animationSelect.value = DEFAULT_PREFS.animationMode;
   if (prefsUi.uiScaleSelect) prefsUi.uiScaleSelect.value = String(DEFAULT_PREFS.uiScale);
+  if (prefsUi.accessibilityPresetSelect) {
+    const matched = draftPrefs?.accessibilityPreset ?? DEFAULT_PREFS.accessibilityPreset;
+    prefsUi.accessibilityPresetSelect.value = matched;
+    syncAccessibilityPresetDesc(matched);
+  }
   syncThemeInputs();
   updateThemePreview();
   updateUnsavedIndicator();
@@ -2110,6 +2312,12 @@ function onGlobalKeyDown(event) {
       closeHelpModal();
       return;
     }
+    if (isStatsOpen()) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      closeStatsModal();
+      return;
+    }
     if (isPrefsOpen()) {
       event.preventDefault();
       event.stopImmediatePropagation();
@@ -2278,9 +2486,11 @@ function init() {
   }
   syncTouchDpadVisibility();
   syncControlHints();
+  if (state.runStarted) recordRunStartIfNeeded();
   updateHud();
   syncAudioUi();
   applyFontFamily(prefs.fontFamily);
+  applyGhostStyle(prefs.ghostStyle);
   applyGhostPalette(prefs.ghostPalette);
   applyGlowIntensity(prefs.glowIntensity);
   applyAnimationMode(prefs.animationMode);
@@ -2351,6 +2561,12 @@ function init() {
   addManagedListener(helpUi.modal, 'click', (event) => {
     if (event.target === helpUi.modal) closeHelpModal();
   });
+  addManagedListener(statsUi.openBtn, 'click', openStatsModal);
+  addManagedListener(statsUi.closeBtn, 'click', closeStatsModal);
+  addManagedListener(statsUi.resetBtn, 'click', onResetStats);
+  addManagedListener(statsUi.modal, 'click', (event) => {
+    if (event.target === statsUi.modal) closeStatsModal();
+  });
   addManagedListener(helpUi.replayBtn, 'click', () => {
     if (helpUi.modal) finalizeModalClose(helpUi.modal, { restoreFocus: false });
     openTutorialModal({ preservePauseState: false });
@@ -2406,6 +2622,11 @@ function init() {
     if (prefsUi.extraLivesToggle) draftPrefs.extraLives = getToggleState(prefsUi.extraLivesToggle);
     draftPrefs.difficulty = detectMatchingDifficulty(draftPrefs);
     if (prefsUi.difficultySelect) prefsUi.difficultySelect.value = draftPrefs.difficulty;
+    draftPrefs.accessibilityPreset = detectMatchingAccessibilityPreset(draftPrefs);
+    if (prefsUi.accessibilityPresetSelect) {
+      prefsUi.accessibilityPresetSelect.value = draftPrefs.accessibilityPreset;
+      syncAccessibilityPresetDesc(draftPrefs.accessibilityPreset);
+    }
     syncApplyButtonLabel();
     updateUnsavedIndicator();
   };
@@ -2433,6 +2654,8 @@ function init() {
     updateUnsavedIndicator();
   });
   addManagedListener(prefsUi.touchModeSelect, 'change', updateUnsavedIndicator);
+  addManagedListener(prefsUi.dpadPositionSelect, 'change', updateUnsavedIndicator);
+  addManagedListener(prefsUi.dpadSizeSelect, 'change', updateUnsavedIndicator);
   addManagedListener(prefsUi.swipeSensitivitySelect, 'change', updateUnsavedIndicator);
   addManagedListener(prefsUi.gamepadStyleSelect, 'change', updateUnsavedIndicator);
   addManagedListener(prefsUi.gamepadVibrationToggle, 'click', onToggleButtonClick);
@@ -2457,9 +2680,30 @@ function init() {
   addManagedListener(prefsUi.colorAccentInput, 'input', onCustomColorInput);
   addManagedListener(prefsUi.wallModeSelect, 'change', onWallColorChange);
   addManagedListener(prefsUi.colorWallInput, 'input', onWallColorChange);
+  addManagedListener(prefsUi.ghostStyleSelect, 'change', () => {
+    if (draftPrefs && prefsUi.ghostStyleSelect) {
+      draftPrefs.ghostStyle = prefsUi.ghostStyleSelect.value;
+      updateThemePreview();
+      updateUnsavedIndicator();
+    }
+  });
+  const syncDraftA11yPreset = () => {
+    if (!draftPrefs) return;
+    draftPrefs.accessibilityPreset = detectMatchingAccessibilityPreset(draftPrefs);
+    if (prefsUi.accessibilityPresetSelect) {
+      prefsUi.accessibilityPresetSelect.value = draftPrefs.accessibilityPreset;
+      syncAccessibilityPresetDesc(draftPrefs.accessibilityPreset);
+    }
+  };
+  addManagedListener(prefsUi.accessibilityPresetSelect, 'change', () => {
+    if (prefsUi.accessibilityPresetSelect) {
+      applyAccessibilityPresetToDraft(prefsUi.accessibilityPresetSelect.value);
+    }
+  });
   addManagedListener(prefsUi.ghostPaletteSelect, 'change', () => {
     if (draftPrefs && prefsUi.ghostPaletteSelect) {
       draftPrefs.ghostPalette = prefsUi.ghostPaletteSelect.value;
+      syncDraftA11yPreset();
       updateContrastStatus();
       updateThemePreview();
       updateUnsavedIndicator();
@@ -2468,6 +2712,7 @@ function init() {
   addManagedListener(prefsUi.glowSelect, 'change', () => {
     if (draftPrefs && prefsUi.glowSelect) {
       draftPrefs.glowIntensity = prefsUi.glowSelect.value;
+      syncDraftA11yPreset();
       updateThemePreview();
       updateUnsavedIndicator();
     }
@@ -2475,12 +2720,14 @@ function init() {
   addManagedListener(prefsUi.animationSelect, 'change', () => {
     if (draftPrefs && prefsUi.animationSelect) {
       draftPrefs.animationMode = prefsUi.animationSelect.value;
+      syncDraftA11yPreset();
       updateUnsavedIndicator();
     }
   });
   addManagedListener(prefsUi.uiScaleSelect, 'change', () => {
     if (draftPrefs && prefsUi.uiScaleSelect) {
       draftPrefs.uiScale = Number(prefsUi.uiScaleSelect.value);
+      syncDraftA11yPreset();
       updateUnsavedIndicator();
     }
   });
