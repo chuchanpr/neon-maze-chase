@@ -81,6 +81,18 @@
         <button
           type="button"
           class="hud-btn hud-icon-btn"
+          id="btn-fullscreen"
+          aria-label="Enter fullscreen"
+          aria-pressed="false"
+          title="Toggle fullscreen (F)"
+        >
+          <svg class="hud-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path class="fs-enter" d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"></path>
+          </svg>
+        </button>
+        <button
+          type="button"
+          class="hud-btn hud-icon-btn"
           id="btn-help"
           aria-label="How to Play"
           aria-haspopup="dialog"
@@ -367,7 +379,7 @@
 
         <div class="prefs-tab-panel" id="panel-gameplay" role="tabpanel" aria-labelledby="tab-gameplay" hidden>
           <section class="pref-section" aria-labelledby="pref-sec-av">
-            <h3 class="pref-section-title" id="pref-sec-av">AUDIO / VIDEO CONTROLS</h3>
+            <h3 class="pref-section-title" id="pref-sec-av">AUDIO CONTROLS</h3>
 
             <div class="pref-row pref-row-inline">
               <div class="pref-label-wrap">
@@ -375,7 +387,7 @@
                   <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
                   <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
                 </svg>
-                <label class="pref-label" for="pref-sound-enabled">SOUND</label>
+                <label class="pref-label" for="pref-sound-enabled">SOUND EFFECTS</label>
                 <span class="pref-default">Default: ON</span>
               </div>
               <button type="button" class="pref-toggle" id="pref-sound-enabled" role="switch" aria-checked="true">ON</button>
@@ -388,7 +400,7 @@
                   <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
                   <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
                 </svg>
-                <label class="pref-label" for="pref-sound-volume">VOLUME</label>
+                <label class="pref-label" for="pref-sound-volume">SFX VOLUME</label>
                 <span class="pref-default">Default: 60%</span>
               </div>
               <div class="pref-range-wrap">
@@ -404,10 +416,50 @@
                 <span class="pref-range-value" id="pref-sound-volume-value">60%</span>
               </div>
             </div>
+
+            <div class="pref-row pref-row-inline">
+              <div class="pref-label-wrap">
+                <svg class="pref-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M9 18V5l12-2v13"></path>
+                  <circle cx="6" cy="18" r="3"></circle>
+                  <circle cx="18" cy="16" r="3"></circle>
+                </svg>
+                <label class="pref-label" for="pref-music-enabled">MUSIC</label>
+                <span class="pref-default">Default: OFF</span>
+              </div>
+              <button type="button" class="pref-toggle" id="pref-music-enabled" role="switch" aria-checked="false">OFF</button>
+            </div>
+
+            <div class="pref-row">
+              <div class="pref-label-wrap">
+                <svg class="pref-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M9 18V5l12-2v13"></path>
+                  <circle cx="6" cy="18" r="3"></circle>
+                  <circle cx="18" cy="16" r="3"></circle>
+                </svg>
+                <label class="pref-label" for="pref-music-volume">MUSIC VOLUME</label>
+                <span class="pref-default">Default: 35%</span>
+              </div>
+              <div class="pref-range-wrap">
+                <input
+                  class="pref-range"
+                  id="pref-music-volume"
+                  type="range"
+                  min="0"
+                  max="100"
+                  step="5"
+                  value="35"
+                >
+                <span class="pref-range-value" id="pref-music-volume-value">35%</span>
+              </div>
+            </div>
           </section>
 
           <section class="pref-section" aria-labelledby="pref-sec-game">
-            <h3 class="pref-section-title" id="pref-sec-game">GAME PREFERENCES</h3>
+            <div class="pref-section-header">
+              <h3 class="pref-section-title" id="pref-sec-game">GAME PREFERENCES</h3>
+              <button type="button" class="btn-reset btn-compact" id="btn-gameplay-reset">RESET GAMEPLAY</button>
+            </div>
 
             <div class="pref-row">
               <div class="pref-label-wrap">
@@ -600,9 +652,20 @@
               <button type="button" class="pref-toggle" id="pref-pause-level-start" role="switch" aria-checked="true">ON</button>
             </div>
 
+            <div class="pref-row pref-row-inline">
+              <div class="pref-label-wrap">
+                <svg class="pref-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+                  <path d="M3 3v5h5"></path>
+                </svg>
+                <label class="pref-label" for="pref-confirm-restart">CONFIRM QUICK RESTART</label>
+                <span class="pref-default">Default: OFF</span>
+              </div>
+              <button type="button" class="pref-toggle" id="pref-confirm-restart" role="switch" aria-checked="false">OFF</button>
+            </div>
+
             <div class="pref-row pref-row-action">
               <button type="button" class="btn-danger" id="btn-clear-high-score">CLEAR HIGH SCORE</button>
-              <span class="prefs-status" id="prefs-status" aria-live="polite"></span>
             </div>
           </section>
         </div>
@@ -645,6 +708,10 @@
               <div class="pref-keybind-row">
                 <span class="pref-label">HOW TO PLAY</span>
                 <button type="button" class="pref-key-btn" data-key-action="help">?</button>
+              </div>
+              <div class="pref-keybind-row">
+                <span class="pref-label">FULLSCREEN</span>
+                <button type="button" class="pref-key-btn" data-key-action="fullscreen">F</button>
               </div>
             </div>
           </section>
@@ -701,14 +768,21 @@
         </div>
       </div>
 
+      <span class="prefs-status" id="prefs-status" aria-live="polite"></span>
+
       <div class="modal-actions">
-        <button type="button" class="btn-reset" id="btn-prefs-reset">
-          <svg class="btn-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
-            <path d="M3 3v5h5"></path>
-          </svg>
-          <span>RESET TO DEFAULT</span>
-        </button>
+        <div class="modal-actions-left">
+          <button type="button" class="btn-reset" id="btn-prefs-reset">
+            <svg class="btn-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+              <path d="M3 3v5h5"></path>
+            </svg>
+            <span>RESET TO DEFAULT</span>
+          </button>
+          <button type="button" class="btn-secondary btn-compact" id="btn-prefs-export">EXPORT</button>
+          <button type="button" class="btn-secondary btn-compact" id="btn-prefs-import">IMPORT</button>
+          <input type="file" id="input-prefs-import" accept=".json,application/json" hidden>
+        </div>
         <div class="modal-actions-right">
           <button type="button" class="btn-secondary" id="btn-prefs-cancel">CANCEL</button>
           <button type="button" class="btn-primary" id="btn-prefs-apply">APPLY SETTINGS</button>
@@ -750,6 +824,10 @@
           <li class="help-control-row">
             <span class="help-action">Help</span>
             <span class="help-keys" id="help-key-help"><kbd class="help-key">?</kbd></span>
+          </li>
+          <li class="help-control-row">
+            <span class="help-action">Fullscreen</span>
+            <span class="help-keys" id="help-key-fullscreen"><kbd class="help-key">F</kbd></span>
           </li>
           <li class="help-control-row">
             <span class="help-action">Touch / Gamepad</span>
@@ -796,13 +874,26 @@
 
       <div class="tutorial-step" data-tutorial-step="3" hidden>
         <h3 class="tutorial-step-title">3. SETTINGS &amp; SHORTCUTS</h3>
-        <p class="tutorial-step-text" id="tutorial-settings-text">Press P or Esc to pause/resume, R to restart, ? for How to Play, and O for Settings (Appearance, Accessibility, Audio &amp; Gameplay Difficulty Presets, and Controls).</p>
+        <p class="tutorial-step-text" id="tutorial-settings-text">Press P or Esc to pause/resume, R to restart, F for fullscreen, ? for How to Play, and O for Settings (automatically saved across visits, with Export/Import).</p>
       </div>
 
       <div class="modal-actions">
         <button type="button" class="btn-secondary" id="btn-tutorial-skip">SKIP</button>
         <div class="modal-actions-right">
           <button type="button" class="btn-primary" id="btn-tutorial-next">NEXT</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="restart-confirm-modal" role="dialog" aria-modal="true" aria-labelledby="restart-confirm-title" hidden>
+    <div class="modal-panel">
+      <h2 class="modal-title" id="restart-confirm-title">RESTART GAME?</h2>
+      <p class="tutorial-step-text">Your current run progress will be reset. High score is kept.</p>
+      <div class="modal-actions">
+        <div class="modal-actions-right">
+          <button type="button" class="btn-secondary" id="btn-restart-cancel">CANCEL</button>
+          <button type="button" class="btn-danger" id="btn-restart-confirm">RESTART</button>
         </div>
       </div>
     </div>

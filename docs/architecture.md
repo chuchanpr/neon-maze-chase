@@ -125,12 +125,12 @@ At every tile center, each active ghost queries `maze.getValidDirections(tileX, 
 ### Web Audio Synthesizer (`src/audio.js`)
 
 - Lazily initializes `window.AudioContext || window.webkitAudioContext` on first user interaction (`audio.unlock()`) to respect browser autoplay policies without external audio files.
-- Routes short oscillator envelopes through a master `GainNode` scaled by `enabled ? volume : 0` using smooth `setTargetAtTime` transitions, differentiating `playStandardPill()` blips from `playSpecialPill()` chimes (`POWER`, `BONUS`, `STAR`, `LIFE`).
-- **HUD Controls & Settings Modal:** The HUD includes a live sound toggle (`#btn-sound-toggle`), volume slider (`#hud-volume`), a Restart button (`#btn-restart`, resetting score to `0`, level to `1`, and lives to `prefs.startingLives`), and a `SETTINGS` button (`#btn-prefs`). The Settings modal (`#prefs-modal`, `min(94vw, 560px)`) organizes controls into three accessible tabs (`APPEARANCE`, `ACCESSIBILITY`, `AUDIO & GAMEPLAY`) with keyboard Left/Right/Home/End navigation, per-setting SVG icons, `Default:` value labels, On/Off switch buttons (`role="switch"`), a live WCAG AA contrast checker with one-click text-color suggestion, an independent `RESET THEME` action, and a `RESET TO DEFAULT` button that restores all session defaults without clearing `nmc_high_score`.
+- Routes short oscillator envelopes through separate `sfxGain` (`soundEnabled` / `soundVolume`) and `musicGain` (`musicEnabled` / `musicVolume`) buses, differentiating `playStandardPill()` blips, `playSpecialPill()` chimes, and an optional procedural Web Audio background music loop during active unpaused gameplay.
+- **HUD Controls & Settings Modal:** The HUD includes a live SFX toggle (`#btn-sound-toggle`), SFX volume slider (`#hud-volume`), Restart button (`#btn-restart`, with optional `#restart-confirm-modal` when `confirmRestart` is enabled), Fullscreen button (`#btn-fullscreen`), Help button (`#btn-help`), and `SETTINGS` button (`#btn-prefs`). The Settings modal (`#prefs-modal`, `min(94vw, 560px)`) organizes controls into four accessible tabs (`APPEARANCE`, `ACCESSIBILITY`, `AUDIO & GAMEPLAY`, `CONTROLS`) with independent `RESET THEME`, `RESET GAMEPLAY`, and `RESET KEYS` actions, `EXPORT` / `IMPORT` JSON backup, and `RESET TO DEFAULT` (without clearing `nmc_high_score`).
 
 ### Theme Engine (`src/theme.js`)
 
-- Session-scoped in memory (preserving the cookie-only persistence rule).
+- Persisted alongside preferences in `localStorage` (`nmc_settings`).
 - Defaults to `System` (`prefers-color-scheme`) with `Classic` pure Black (`#000000`) in Dark mode and pure White (`#ffffff`) in Light mode.
 - Curated presets (`classic`, `midnight-paper`, `slate-ivory`) and `custom` background/text/accent pickers derive `surface`, `border`, `muted`, `accent`, `buttonText`, `gridLine`, `pillStandard`, `overlayBg`, and `backdrop`. Custom accent updates both UI `--cyan` and in-game Hero / Power Pill colors.
 - Supports independent Maze Wall color (`Auto (Per-Level)` cycling or `Custom` color override), unified Color Palette presets (`Classic Neon`, `Pastel`, `High Contrast`, `Colorblind-Safe`) across ghosts, special pills, and HUD semantic colors (`--hud-yellow`, `--hud-green`, `--hud-blue`, `--hud-red`), Glow intensity (`Off`, `Low`, `Medium`, `High`), Animation mode (`System (Auto)` respecting OS `prefers-reduced-motion: reduce)` plus explicit `Full` / `Reduced` overrides), and HUD & UI scale (`Small (90%)`, `Normal (100%)`, `Large (115%)`, `Extra Large (130%)`).
@@ -141,7 +141,7 @@ At every tile center, each active ghost queries `maze.getValidDirections(tileX, 
 
 ## 7. Persistence & Privacy Boundary (`src/storage.js`)
 
-- **High Score Cookie Only:** Only `nmc_high_score` (`STORAGE.HIGH_SCORE_COOKIE`) is persisted in `document.cookie`. All Settings modal preferences (`Grid Size`, `Starting Lives`, `Pause at Level Start`, `Immunity Pill Affects House`, `Randomize Immunity Pills`, `Audio`, `Theme`) are strictly session-only in-memory state in `src/main.js`.
+- **High Score Cookie (`nmc_high_score`) & Settings `localStorage` (`nmc_settings`):** High score is persisted in `document.cookie` (`STORAGE.HIGH_SCORE_COOKIE`). Player preferences (`prefs`) and theme state (`theme`) are persisted in `window.localStorage` under `nmc_settings` (`STORAGE.SETTINGS_KEY`) via `loadSettings()` / `saveSettings()`, validated/sanitized on load via `sanitizePrefs()`, and saved on Apply and live HUD audio changes. Tutorial state is stored in `nmc_tutorial_seen`.
 - **Dynamic Cookie Attributes:**
   - `path=<base-path>`: Derived from `location.pathname` so GitHub Pages project sites (`/neon-maze-chase/`) scope the cookie to the repository subpath rather than leaking across `<user>.github.io`.
   - `max-age=31536000` (`STORAGE.COOKIE_MAX_AGE_SEC`, 1 year).
@@ -207,3 +207,11 @@ At every tile center, each active ghost queries `maze.getValidDirections(tileX, 
   - **Keyboard Remapping:** Interactive capture buttons for `up`, `down`, `left`, `right`, `pause`, `restart`, `settings`, and `help` (`DEFAULT_KEYBINDS`), with duplicate-key swap, modifier protection, and `WASD`/`Space` secondary fallback when unbound.
   - **Touch Mode & Sensitivity:** `Swipe` / `D-pad` / `Both` toggles `#touch-dpad` visibility and swipe capture; `SWIPE_SENSITIVITY_PX` maps `low` (`36px`), `normal` (`24px`), and `high` (`14px`).
   - **Gamepad & Vibration:** `pollGamepad()` reads `navigator.getGamepads()` for D-pad and left analog stick movement (`0.4` deadzone) plus confirm/pause/restart buttons, `GAMEPAD_BUTTON_LABELS` formats `Generic` / `Xbox` / `PlayStation` prompts in Help/Tutorial, and `rumble()` triggers `vibrationActuator.playEffect('dual-rumble', ...)` when enabled.
+
+## 15. Convenience, Persistence & Audio Separation (`v1.9.0`)
+
+- **Persistent Settings (`src/storage.js`, `src/main.js`):** Saves `{ version: 1, prefs, theme }` to `window.localStorage` (`nmc_settings`) with strict `sanitizePrefs()` validation on load.
+- **Fullscreen Toggle (`index.html`, `src/main.js`):** Adds `#btn-fullscreen` and remappable `fullscreen` keybind (`F`) using the Fullscreen API (`fullscreenchange` synced, hidden when unsupported).
+- **Separate SFX & Music Audio (`src/audio.js`, `src/config.js`, `src/main.js`):** Splits `sfxGain` and `musicGain` buses and adds an optional procedural Web Audio music loop (`musicEnabled`, `musicVolume`).
+- **Quick Restart Confirmation & Gameplay Reset (`index.html`, `src/main.js`):** Adds `confirmRestart` (`#restart-confirm-modal` when enabled and a run is active) and `#btn-gameplay-reset` (`RESET GAMEPLAY` in `AUDIO & GAMEPLAY`) without affecting appearance or controls.
+- **Export / Import Settings (`index.html`, `src/main.js`):** Exports active `{ version: 1, prefs, theme }` as `neon-maze-chase-settings.json` and imports validated JSON files into the Settings preview draft.

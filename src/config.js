@@ -87,11 +87,14 @@ export const COLORS = Object.freeze({
 export const STORAGE = Object.freeze({
   HIGH_SCORE_COOKIE: 'nmc_high_score',
   COOKIE_MAX_AGE_SEC: 31536000,
+  SETTINGS_KEY: 'nmc_settings',
 });
 
 export const AUDIO = Object.freeze({
   DEFAULT_ENABLED: true,
   DEFAULT_VOLUME: 0.6,
+  DEFAULT_MUSIC_ENABLED: false,
+  DEFAULT_MUSIC_VOLUME: 0.35,
 });
 
 export const FONT_PRESETS = Object.freeze({
@@ -230,6 +233,7 @@ export const DEFAULT_KEYBINDS = Object.freeze({
   restart: 'r',
   settings: 'o',
   help: '?',
+  fullscreen: 'f',
 });
 
 export const GAMEPAD_BUTTON_LABELS = Object.freeze({

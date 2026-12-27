@@ -23,8 +23,10 @@ import {
   clearHighScore,
   hasSeenTutorial,
   loadHighScore,
+  loadSettings,
   markTutorialSeen,
   saveHighScore,
+  saveSettings,
 } from './storage.js';
 import {
   THEME_PRESETS,
@@ -58,6 +60,7 @@ const hud = {
   soundToggle: document.getElementById('btn-sound-toggle'),
   volumeSlider: document.getElementById('hud-volume'),
   restartBtn: document.getElementById('btn-restart'),
+  fullscreenBtn: document.getElementById('btn-fullscreen'),
 };
 
 const helpUi = {
@@ -70,7 +73,14 @@ const helpUi = {
   keyRestart: document.getElementById('help-key-restart'),
   keySettings: document.getElementById('help-key-settings'),
   keyHelp: document.getElementById('help-key-help'),
+  keyFullscreen: document.getElementById('help-key-fullscreen'),
   touchGamepad: document.getElementById('help-touch-gamepad'),
+};
+
+const restartConfirmUi = {
+  modal: document.getElementById('restart-confirm-modal'),
+  confirmBtn: document.getElementById('btn-restart-confirm'),
+  cancelBtn: document.getElementById('btn-restart-cancel'),
 };
 
 const tutorialUi = {
@@ -97,10 +107,15 @@ const prefsUi = {
   soundEnabled: document.getElementById('pref-sound-enabled'),
   soundVolume: document.getElementById('pref-sound-volume'),
   soundVolumeValue: document.getElementById('pref-sound-volume-value'),
+  musicEnabled: document.getElementById('pref-music-enabled'),
+  musicVolume: document.getElementById('pref-music-volume'),
+  musicVolumeValue: document.getElementById('pref-music-volume-value'),
+  gameplayResetBtn: document.getElementById('btn-gameplay-reset'),
   immunityPill: document.getElementById('pref-immunity-pill'),
   heroHouseImmunity: document.getElementById('pref-hero-house-immunity'),
   randomizePills: document.getElementById('pref-randomize-pills'),
   pauseLevelStartCheckbox: document.getElementById('pref-pause-level-start'),
+  confirmRestart: document.getElementById('pref-confirm-restart'),
   themeModeSelect: document.getElementById('pref-theme-mode'),
   themePresetSelect: document.getElementById('pref-theme-preset'),
   fontSelect: document.getElementById('pref-font-family'),
@@ -125,6 +140,9 @@ const prefsUi = {
   clearBtn: document.getElementById('btn-clear-high-score'),
   status: document.getElementById('prefs-status'),
   resetBtn: document.getElementById('btn-prefs-reset'),
+  exportBtn: document.getElementById('btn-prefs-export'),
+  importBtn: document.getElementById('btn-prefs-import'),
+  importInput: document.getElementById('input-prefs-import'),
   cancelBtn: document.getElementById('btn-prefs-cancel'),
   applyBtn: document.getElementById('btn-prefs-apply'),
   difficultySelect: document.getElementById('pref-difficulty'),
@@ -148,10 +166,13 @@ const DEFAULT_PREFS = Object.freeze({
   startingLives: SCORING.INITIAL_LIVES,
   soundEnabled: AUDIO.DEFAULT_ENABLED,
   soundVolume: AUDIO.DEFAULT_VOLUME,
+  musicEnabled: AUDIO.DEFAULT_MUSIC_ENABLED,
+  musicVolume: AUDIO.DEFAULT_MUSIC_VOLUME,
   immunityPillAffectsHouse: true,
   heroHouseImmunity: false,
   randomizePowerPills: false,
   pauseAtLevelStart: true,
+  confirmRestart: false,
   fontFamily: 'google-sans',
   ghostPalette: 'classic',
   glowIntensity: 'medium',
@@ -171,14 +192,90 @@ const DEFAULT_PREFS = Object.freeze({
   gamepadVibration: true,
 });
 
-const prefersReducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+function clampUnit(value, fallback) {
+  return Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : fallback;
+}
 
-const prefs = { ...DEFAULT_PREFS, keybinds: { ...DEFAULT_KEYBINDS } };
+function sanitizePrefs(raw) {
+  const base = { ...DEFAULT_PREFS, keybinds: { ...DEFAULT_KEYBINDS } };
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return base;
+
+  if (Number.isInteger(raw.gridSize)) {
+    base.gridSize = GRID.PRESETS.includes(raw.gridSize)
+      ? raw.gridSize
+      : normalizeOddSize(raw.gridSize, DEFAULT_PREFS.gridSize);
+  }
+  if (
+    Number.isInteger(raw.startingLives) &&
+    raw.startingLives >= SCORING.MIN_LIVES &&
+    raw.startingLives <= SCORING.MAX_START_LIVES
+  ) {
+    base.startingLives = raw.startingLives;
+  }
+  if (typeof raw.soundEnabled === 'boolean') base.soundEnabled = raw.soundEnabled;
+  base.soundVolume = clampUnit(raw.soundVolume, DEFAULT_PREFS.soundVolume);
+  if (typeof raw.musicEnabled === 'boolean') base.musicEnabled = raw.musicEnabled;
+  base.musicVolume = clampUnit(raw.musicVolume, DEFAULT_PREFS.musicVolume);
+  if (typeof raw.immunityPillAffectsHouse === 'boolean') {
+    base.immunityPillAffectsHouse = raw.immunityPillAffectsHouse;
+  }
+  if (typeof raw.heroHouseImmunity === 'boolean') base.heroHouseImmunity = raw.heroHouseImmunity;
+  if (typeof raw.randomizePowerPills === 'boolean') base.randomizePowerPills = raw.randomizePowerPills;
+  if (typeof raw.pauseAtLevelStart === 'boolean') base.pauseAtLevelStart = raw.pauseAtLevelStart;
+  if (typeof raw.confirmRestart === 'boolean') base.confirmRestart = raw.confirmRestart;
+  if (FONT_PRESETS[raw.fontFamily]) base.fontFamily = raw.fontFamily;
+  if (GHOST_PALETTES[raw.ghostPalette]) base.ghostPalette = raw.ghostPalette;
+  if (Object.hasOwn(GLOW_LEVELS, raw.glowIntensity)) base.glowIntensity = raw.glowIntensity;
+  if (raw.animationMode === 'system' || raw.animationMode === 'full' || raw.animationMode === 'reduced') {
+    base.animationMode = raw.animationMode;
+  }
+  if (UI_SCALES.includes(raw.uiScale)) base.uiScale = raw.uiScale;
+  if ([0.75, 1, 1.25].includes(raw.ghostSpeed)) base.ghostSpeed = raw.ghostSpeed;
+  if (['low', 'normal', 'high'].includes(raw.ghostAggression)) base.ghostAggression = raw.ghostAggression;
+  if (raw.pillVisibility === 'normal' || raw.pillVisibility === 'enhanced') {
+    base.pillVisibility = raw.pillVisibility;
+  }
+  if ([0.75, 1, 1.25].includes(raw.gameSpeed)) base.gameSpeed = raw.gameSpeed;
+  if (STARTING_LEVELS.includes(raw.startingLevel)) base.startingLevel = raw.startingLevel;
+  if (typeof raw.extraLives === 'boolean') base.extraLives = raw.extraLives;
+  if (raw.touchMode === 'swipe' || raw.touchMode === 'dpad' || raw.touchMode === 'both') {
+    base.touchMode = raw.touchMode;
+  }
+  if (['low', 'normal', 'high'].includes(raw.swipeSensitivity)) {
+    base.swipeSensitivity = raw.swipeSensitivity;
+  }
+  if (GAMEPAD_BUTTON_LABELS[raw.gamepadStyle]) base.gamepadStyle = raw.gamepadStyle;
+  if (typeof raw.gamepadVibration === 'boolean') base.gamepadVibration = raw.gamepadVibration;
+  if (raw.keybinds && typeof raw.keybinds === 'object') {
+    for (const action of Object.keys(DEFAULT_KEYBINDS)) {
+      const bound = raw.keybinds[action];
+      if (typeof bound === 'string' && bound.length > 0 && bound.length <= 16) {
+        base.keybinds[action] = bound;
+      }
+    }
+  }
+  base.difficulty = detectMatchingDifficulty(base);
+  return base;
+}
+
+const prefersReducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+const savedSettings = loadSettings();
+const prefs = sanitizePrefs(savedSettings?.prefs);
 
 const audio = createAudioEngine({
   enabled: prefs.soundEnabled,
   volume: prefs.soundVolume,
+  musicEnabled: prefs.musicEnabled,
+  musicVolume: prefs.musicVolume,
 });
+
+function persistCurrentSettings() {
+  saveSettings({
+    version: 1,
+    prefs: { ...prefs, keybinds: { ...prefs.keybinds } },
+    theme: themeManager.getState(),
+  });
+}
 
 function randomRangeMs(minMs, maxMs) {
   return minMs + Math.random() * (maxMs - minMs);
@@ -226,7 +323,7 @@ function getMazeOptions() {
   };
 }
 
-const initialMaze = createMaze(1, undefined, getMazeOptions());
+const initialMaze = createMaze(prefs.startingLevel, undefined, getMazeOptions());
 
 const COLLISION_RADIUS_TILES = 0.6;
 const LEVEL_CLEAR_DURATION_MS = 1800;
@@ -259,7 +356,7 @@ const slowdownPill = {
 const state = {
   score: 0,
   highScore: loadHighScore(),
-  level: 1,
+  level: prefs.startingLevel,
   lives: prefs.startingLives,
   paused: prefs.pauseAtLevelStart,
   awaitingLevelStart: prefs.pauseAtLevelStart,
@@ -286,7 +383,7 @@ const state = {
   ghostPalette: GHOST_PALETTES.classic,
   glowIntensity: 'medium',
   reducedMotion: false,
-  pillVisibility: 'normal',
+  pillVisibility: prefs.pillVisibility,
   theme: null,
   input: null,
 };
@@ -429,7 +526,9 @@ const themeManager = createThemeManager({
     }
   },
 });
-state.theme = themeManager.apply();
+state.theme = savedSettings?.theme
+  ? themeManager.setState(savedSettings.theme)
+  : themeManager.apply();
 
 function isPrefsOpen() {
   return Boolean(prefsUi.modal && !prefsUi.modal.hidden);
@@ -443,8 +542,12 @@ function isTutorialOpen() {
   return Boolean(tutorialUi.modal && !tutorialUi.modal.hidden);
 }
 
+function isRestartConfirmOpen() {
+  return Boolean(restartConfirmUi.modal && !restartConfirmUi.modal.hidden);
+}
+
 function isAnyModalOpen() {
-  return isPrefsOpen() || isHelpOpen() || isTutorialOpen();
+  return isPrefsOpen() || isHelpOpen() || isTutorialOpen() || isRestartConfirmOpen();
 }
 
 function resetSpecialPillsForLevel() {
@@ -898,6 +1001,7 @@ function tick(timestamp) {
 
   state.input?.pollGamepad();
   if (isPrefsOpen()) updateGamepadStatus();
+  audio.setMusicPlaying(!state.paused && !state.gameOver && !isAnyModalOpen());
   update(dt);
   updateHud();
   renderer.render(state);
@@ -936,6 +1040,14 @@ function syncAudioUi() {
   if (prefsUi.soundVolumeValue) {
     prefsUi.soundVolumeValue.textContent = `${volumePct}%`;
   }
+  const musicPct = Math.round(prefs.musicVolume * 100);
+  setToggleState(prefsUi.musicEnabled, prefs.musicEnabled);
+  if (prefsUi.musicVolume) {
+    prefsUi.musicVolume.value = String(musicPct);
+  }
+  if (prefsUi.musicVolumeValue) {
+    prefsUi.musicVolumeValue.textContent = `${musicPct}%`;
+  }
 }
 
 function onHudSoundToggle() {
@@ -943,6 +1055,7 @@ function onHudSoundToggle() {
   prefs.soundEnabled = !prefs.soundEnabled;
   audio.setEnabled(prefs.soundEnabled);
   syncAudioUi();
+  persistCurrentSettings();
 }
 
 function onHudVolumeInput() {
@@ -951,11 +1064,39 @@ function onHudVolumeInput() {
   prefs.soundVolume = Number(hud.volumeSlider.value) / 100;
   audio.setVolume(prefs.soundVolume);
   syncAudioUi();
+  persistCurrentSettings();
 }
 
 function onModalVolumeInput() {
-  if (!prefsUi.soundVolume || !prefsUi.soundVolumeValue) return;
-  prefsUi.soundVolumeValue.textContent = `${prefsUi.soundVolume.value}%`;
+  if (prefsUi.soundVolume && prefsUi.soundVolumeValue) {
+    prefsUi.soundVolumeValue.textContent = `${prefsUi.soundVolume.value}%`;
+  }
+}
+
+function onModalMusicVolumeInput() {
+  if (prefsUi.musicVolume && prefsUi.musicVolumeValue) {
+    prefsUi.musicVolumeValue.textContent = `${prefsUi.musicVolume.value}%`;
+  }
+}
+
+function syncFullscreenUi() {
+  if (!hud.fullscreenBtn) return;
+  const supported = Boolean(document.fullscreenEnabled);
+  hud.fullscreenBtn.hidden = !supported;
+  if (!supported) return;
+  const active = Boolean(document.fullscreenElement);
+  hud.fullscreenBtn.setAttribute('aria-pressed', String(active));
+  hud.fullscreenBtn.setAttribute('aria-label', active ? 'Exit fullscreen' : 'Enter fullscreen');
+  hud.fullscreenBtn.dataset.fullscreen = String(active);
+}
+
+function toggleFullscreen() {
+  if (!document.fullscreenEnabled) return;
+  if (document.fullscreenElement) {
+    document.exitFullscreen().catch(() => {});
+  } else {
+    document.documentElement.requestFullscreen().catch(() => {});
+  }
 }
 
 function syncCustomGridVisibility(isCustom) {
@@ -1002,6 +1143,7 @@ function syncControlHints() {
   setKeyElements(helpUi.keyRestart, [formatKeyLabel(kb.restart)]);
   setKeyElements(helpUi.keySettings, [formatKeyLabel(kb.settings)]);
   setKeyElements(helpUi.keyHelp, [formatKeyLabel(kb.help)]);
+  setKeyElements(helpUi.keyFullscreen, [formatKeyLabel(kb.fullscreen)]);
 
   const touchLabel =
     prefs.touchMode === 'dpad'
@@ -1020,7 +1162,7 @@ function syncControlHints() {
   }
   if (tutorialUi.settingsText) {
     tutorialUi.settingsText.textContent =
-      `Press ${formatKeyLabel(kb.pause)} or Esc to pause/resume, ${formatKeyLabel(kb.restart)} to restart, ${formatKeyLabel(kb.help)} for How to Play, and ${formatKeyLabel(kb.settings)} for Settings (Appearance, Accessibility, Audio & Gameplay Difficulty Presets, and Controls).`;
+      `Press ${formatKeyLabel(kb.pause)} or Esc to pause/resume, ${formatKeyLabel(kb.restart)} to restart, ${formatKeyLabel(kb.fullscreen)} for fullscreen, ${formatKeyLabel(kb.help)} for How to Play, and ${formatKeyLabel(kb.settings)} for Settings (saved across visits, with Export/Import).`;
   }
 }
 
@@ -1125,10 +1267,15 @@ function syncPrefsModalInputs() {
   const volumePct = Math.round(sourcePrefs.soundVolume * 100);
   if (prefsUi.soundVolume) prefsUi.soundVolume.value = String(volumePct);
   if (prefsUi.soundVolumeValue) prefsUi.soundVolumeValue.textContent = `${volumePct}%`;
+  setToggleState(prefsUi.musicEnabled, sourcePrefs.musicEnabled);
+  const musicPct = Math.round(sourcePrefs.musicVolume * 100);
+  if (prefsUi.musicVolume) prefsUi.musicVolume.value = String(musicPct);
+  if (prefsUi.musicVolumeValue) prefsUi.musicVolumeValue.textContent = `${musicPct}%`;
   setToggleState(prefsUi.immunityPill, sourcePrefs.immunityPillAffectsHouse);
   setToggleState(prefsUi.heroHouseImmunity, sourcePrefs.heroHouseImmunity);
   setToggleState(prefsUi.randomizePills, sourcePrefs.randomizePowerPills);
   setToggleState(prefsUi.pauseLevelStartCheckbox, sourcePrefs.pauseAtLevelStart);
+  setToggleState(prefsUi.confirmRestart, sourcePrefs.confirmRestart);
   if (prefsUi.fontSelect) prefsUi.fontSelect.value = sourcePrefs.fontFamily;
   if (prefsUi.ghostPaletteSelect) prefsUi.ghostPaletteSelect.value = sourcePrefs.ghostPalette;
   if (prefsUi.glowSelect) prefsUi.glowSelect.value = sourcePrefs.glowIntensity;
@@ -1340,6 +1487,14 @@ function applyPrefs() {
     prefs.soundVolume = Number(prefsUi.soundVolume.value) / 100;
     audio.setVolume(prefs.soundVolume);
   }
+  if (prefsUi.musicEnabled) {
+    prefs.musicEnabled = getToggleState(prefsUi.musicEnabled);
+    audio.setMusicEnabled(prefs.musicEnabled);
+  }
+  if (prefsUi.musicVolume) {
+    prefs.musicVolume = Number(prefsUi.musicVolume.value) / 100;
+    audio.setMusicVolume(prefs.musicVolume);
+  }
   if (prefsUi.immunityPill) {
     prefs.immunityPillAffectsHouse = getToggleState(prefsUi.immunityPill);
   }
@@ -1351,6 +1506,9 @@ function applyPrefs() {
   }
   if (prefsUi.pauseLevelStartCheckbox) {
     prefs.pauseAtLevelStart = getToggleState(prefsUi.pauseLevelStartCheckbox);
+  }
+  if (prefsUi.confirmRestart) {
+    prefs.confirmRestart = getToggleState(prefsUi.confirmRestart);
   }
   if (draftThemeState) {
     themeManager.setState(draftThemeState);
@@ -1364,6 +1522,7 @@ function applyPrefs() {
   if (prefsUi.uiScaleSelect) applyUiScale(prefsUi.uiScaleSelect.value);
   syncAudioUi();
   syncControlHints();
+  persistCurrentSettings();
   draftThemeState = null;
   draftPrefs = null;
   if (prefsUi.modal) prefsUi.modal.hidden = true;
@@ -1442,6 +1601,37 @@ function resetThemeToDefault({ silent = false } = {}) {
   }
 }
 
+function resetGameplayToDefault() {
+  if (!draftPrefs) return;
+  const gameplayKeys = [
+    'gridSize',
+    'startingLives',
+    'soundEnabled',
+    'soundVolume',
+    'musicEnabled',
+    'musicVolume',
+    'immunityPillAffectsHouse',
+    'heroHouseImmunity',
+    'randomizePowerPills',
+    'pauseAtLevelStart',
+    'confirmRestart',
+    'difficulty',
+    'ghostSpeed',
+    'ghostAggression',
+    'pillVisibility',
+    'gameSpeed',
+    'startingLevel',
+    'extraLives',
+  ];
+  for (const key of gameplayKeys) {
+    draftPrefs[key] = DEFAULT_PREFS[key];
+  }
+  syncPrefsModalInputs();
+  if (prefsUi.status) {
+    prefsUi.status.textContent = 'Gameplay settings reset in preview (click Apply to save)';
+  }
+}
+
 function resetPrefsToDefault() {
   stopKeyCapture();
   draftPrefs = { ...DEFAULT_PREFS, keybinds: { ...DEFAULT_KEYBINDS } };
@@ -1449,6 +1639,84 @@ function resetPrefsToDefault() {
   syncPrefsModalInputs();
   updateThemePreview();
   if (prefsUi.status) prefsUi.status.textContent = 'Defaults restored in preview (high score kept)';
+}
+
+function exportSettings() {
+  const payload = {
+    version: 1,
+    prefs: { ...prefs, keybinds: { ...prefs.keybinds } },
+    theme: themeManager.getState(),
+  };
+  const blob = new window.Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const url = window.URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'neon-maze-chase-settings.json';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => window.URL.revokeObjectURL(url), 1000);
+  if (prefsUi.status) prefsUi.status.textContent = 'Settings exported';
+}
+
+async function importSettingsFile(file) {
+  if (!file) return;
+  try {
+    const text = await file.text();
+    const parsed = JSON.parse(text);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error('Invalid format');
+    }
+    if (!parsed.prefs && !parsed.theme) {
+      throw new Error('Missing settings data');
+    }
+    if (parsed.prefs) {
+      draftPrefs = sanitizePrefs(parsed.prefs);
+    }
+    if (parsed.theme) {
+      draftThemeState = cloneThemeState(parsed.theme);
+    }
+    syncPrefsModalInputs();
+    updateThemePreview();
+    if (prefsUi.status) {
+      prefsUi.status.textContent = 'Settings imported into preview (click Apply to save)';
+    }
+  } catch {
+    if (prefsUi.status) {
+      prefsUi.status.textContent = 'Invalid settings file';
+    }
+  }
+}
+
+function isRunInProgress() {
+  return !state.gameOver && (state.score > 0 || state.level > prefs.startingLevel || !state.paused);
+}
+
+function openRestartConfirmModal() {
+  if (!restartConfirmUi.modal) return;
+  wasPausedBeforeModal = state.paused;
+  if (!state.gameOver) state.paused = true;
+  restartConfirmUi.modal.hidden = false;
+  restartConfirmUi.confirmBtn?.focus();
+}
+
+function closeRestartConfirmModal() {
+  if (!restartConfirmUi.modal || restartConfirmUi.modal.hidden) return;
+  restartConfirmUi.modal.hidden = true;
+  if (!state.gameOver) state.paused = wasPausedBeforeModal;
+}
+
+function confirmRestartAction() {
+  if (restartConfirmUi.modal) restartConfirmUi.modal.hidden = true;
+  restartGame();
+}
+
+function requestRestart() {
+  if (prefs.confirmRestart && isRunInProgress()) {
+    openRestartConfirmModal();
+    return;
+  }
+  restartGame();
 }
 
 function onFontFamilyChange() {
@@ -1577,6 +1845,12 @@ function onGlobalKeyDown(event) {
   }
 
   if (event.key === 'Escape' && !hasPrimaryModifier) {
+    if (isRestartConfirmOpen()) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      closeRestartConfirmModal();
+      return;
+    }
     if (isTutorialOpen()) {
       event.preventDefault();
       event.stopImmediatePropagation();
@@ -1628,10 +1902,32 @@ function onGlobalKeyDown(event) {
   }
 
   if (!hasPrimaryModifier && matchesBoundKey(event, prefs.keybinds.restart)) {
+    if (isRestartConfirmOpen()) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      confirmRestartAction();
+      return;
+    }
     if (isAnyModalOpen()) return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    restartGame();
+    requestRestart();
+    return;
+  }
+
+  if (!hasPrimaryModifier && matchesBoundKey(event, prefs.keybinds.fullscreen)) {
+    if (isAnyModalOpen()) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    toggleFullscreen();
+    return;
+  }
+
+  if (isRestartConfirmOpen() && event.key === 'Enter' && !hasPrimaryModifier) {
+    if (event.target?.tagName === 'BUTTON') return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    confirmRestartAction();
     return;
   }
 
@@ -1677,7 +1973,7 @@ function init() {
     },
     onRestart: () => {
       if (isAnyModalOpen()) return;
-      restartGame();
+      requestRestart();
     },
     onDirectionInput: () => {
       if (state.awaitingLevelStart && !state.gameOver && state.levelClearMs === 0 && !isAnyModalOpen()) {
@@ -1716,7 +2012,15 @@ function init() {
   canvas.addEventListener('click', onCanvasTap);
   hud.soundToggle?.addEventListener('click', onHudSoundToggle);
   hud.volumeSlider?.addEventListener('input', onHudVolumeInput);
-  hud.restartBtn?.addEventListener('click', restartGame);
+  hud.restartBtn?.addEventListener('click', requestRestart);
+  hud.fullscreenBtn?.addEventListener('click', toggleFullscreen);
+  document.addEventListener('fullscreenchange', syncFullscreenUi);
+  syncFullscreenUi();
+  restartConfirmUi.confirmBtn?.addEventListener('click', confirmRestartAction);
+  restartConfirmUi.cancelBtn?.addEventListener('click', closeRestartConfirmModal);
+  restartConfirmUi.modal?.addEventListener('click', (event) => {
+    if (event.target === restartConfirmUi.modal) closeRestartConfirmModal();
+  });
   helpUi.openBtn?.addEventListener('click', openHelpModal);
   helpUi.closeBtn?.addEventListener('click', closeHelpModal);
   helpUi.modal?.addEventListener('click', (event) => {
@@ -1800,6 +2104,9 @@ function init() {
   prefsUi.gamepadVibrationToggle?.addEventListener('click', onToggleButtonClick);
   prefsUi.soundEnabled?.addEventListener('click', onToggleButtonClick);
   prefsUi.soundVolume?.addEventListener('input', onModalVolumeInput);
+  prefsUi.musicEnabled?.addEventListener('click', onToggleButtonClick);
+  prefsUi.musicVolume?.addEventListener('input', onModalMusicVolumeInput);
+  prefsUi.gameplayResetBtn?.addEventListener('click', resetGameplayToDefault);
   prefsUi.immunityPill?.addEventListener('click', onToggleButtonClick);
   prefsUi.heroHouseImmunity?.addEventListener('click', onToggleButtonClick);
   prefsUi.randomizePills?.addEventListener('click', (event) => {
@@ -1807,6 +2114,7 @@ function init() {
     syncApplyButtonLabel();
   });
   prefsUi.pauseLevelStartCheckbox?.addEventListener('click', onToggleButtonClick);
+  prefsUi.confirmRestart?.addEventListener('click', onToggleButtonClick);
   prefsUi.themeModeSelect?.addEventListener('change', onThemeModeChange);
   prefsUi.themePresetSelect?.addEventListener('change', onThemePresetChange);
   prefsUi.fontSelect?.addEventListener('change', onFontFamilyChange);
@@ -1841,6 +2149,13 @@ function init() {
   prefsUi.contrastSuggestBtn?.addEventListener('click', onContrastSuggest);
   prefsUi.themeResetBtn?.addEventListener('click', () => resetThemeToDefault());
   prefsUi.resetBtn?.addEventListener('click', resetPrefsToDefault);
+  prefsUi.exportBtn?.addEventListener('click', exportSettings);
+  prefsUi.importBtn?.addEventListener('click', () => prefsUi.importInput?.click());
+  prefsUi.importInput?.addEventListener('change', () => {
+    const file = prefsUi.importInput?.files?.[0];
+    importSettingsFile(file);
+    if (prefsUi.importInput) prefsUi.importInput.value = '';
+  });
   prefsUi.cancelBtn?.addEventListener('click', closePrefsModal);
   prefsUi.applyBtn?.addEventListener('click', applyPrefs);
   prefsUi.clearBtn?.addEventListener('click', onClearHighScore);
