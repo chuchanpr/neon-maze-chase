@@ -25,6 +25,11 @@ import { createInput, shouldYieldKeyToFocusedControl } from './input.js';
 import { createMaze, normalizeOddSize, PILL, TILE } from './maze.js';
 import { createRenderer } from './renderer.js';
 import {
+  buildCanvasStatusText,
+  createScreenReaderFeedback,
+  formatDirectionsList,
+} from './sr-feedback.js';
+import {
   clearHighScore,
   clearStats,
   hasSeenTutorial,
@@ -160,6 +165,7 @@ const prefsUi = {
   glowSelect: document.getElementById('pref-glow-intensity'),
   animationSelect: document.getElementById('pref-animation-mode'),
   uiScaleSelect: document.getElementById('pref-ui-scale'),
+  screenReaderCuesToggle: document.getElementById('pref-screen-reader-cues'),
   contrastStatus: document.getElementById('pref-contrast-status'),
   contrastBadge: document.getElementById('pref-contrast-badge'),
   contrastList: document.getElementById('pref-contrast-list'),
@@ -214,6 +220,7 @@ const DEFAULT_PREFS = Object.freeze({
   glowIntensity: 'medium',
   animationMode: 'system',
   uiScale: 1,
+  screenReaderCues: true,
   accessibilityPreset: 'standard',
   difficulty: 'normal',
   ghostSpeed: 1,
@@ -262,6 +269,7 @@ function sanitizePrefs(raw) {
   if (typeof raw.randomizePowerPills === 'boolean') base.randomizePowerPills = raw.randomizePowerPills;
   if (typeof raw.pauseAtLevelStart === 'boolean') base.pauseAtLevelStart = raw.pauseAtLevelStart;
   if (typeof raw.confirmRestart === 'boolean') base.confirmRestart = raw.confirmRestart;
+  if (typeof raw.screenReaderCues === 'boolean') base.screenReaderCues = raw.screenReaderCues;
   if (FONT_PRESETS[raw.fontFamily]) base.fontFamily = raw.fontFamily;
   if (GHOST_PALETTES[raw.ghostPalette]) base.ghostPalette = raw.ghostPalette;
   if (GHOST_STYLES[raw.ghostStyle]) base.ghostStyle = raw.ghostStyle;
@@ -686,8 +694,13 @@ function addManagedListener(target, type, handler, options) {
   cleanupHandlers.push(() => target.removeEventListener(type, handler, options));
 }
 
-function announceGameEvent(message) {
+const srFeedback = createScreenReaderFeedback();
+
+function announceGameEvent(message, { isGameplayCue = false } = {}) {
   if (!gameAnnouncerEl || !message) return;
+  if (!isGameplayCue) {
+    srFeedback.noteEventAnnounced(performance.now());
+  }
   if (announceRafId !== null) {
     window.cancelAnimationFrame(announceRafId);
     announceRafId = null;
@@ -702,8 +715,19 @@ function announceGameEvent(message) {
 function updateCanvasStatus() {
   if (!canvasStatusEl) return;
   const status = getGameStatusInfo();
-  const overdriveText = state.overdriveMs > 0 ? ' Overdrive active.' : '';
-  const next = `Status: ${status.label}. Level ${state.level}. Score ${state.score}. Lives ${state.lives}.${overdriveText}`;
+  const next = buildCanvasStatusText({
+    statusLabel: status.label,
+    level: state.level,
+    score: state.score,
+    lives: state.lives,
+    overdriveMs: state.overdriveMs,
+    slowdownMs: state.slowdownMs,
+    awaitingLevelStart: state.awaitingLevelStart,
+    gameOver: state.gameOver,
+    maze: state.maze,
+    hero: state.hero,
+    ghosts: state.ghosts,
+  });
   if (next !== lastCanvasStatusText) {
     lastCanvasStatusText = next;
     canvasStatusEl.textContent = next;
@@ -874,6 +898,7 @@ function resetPositions() {
   for (const ghost of state.ghosts) {
     ghost.respawn(state.maze.ghostHub);
   }
+  srFeedback.reset(state.hero, { preserveEventGrace: true });
 }
 
 function recordRunStartIfNeeded() {
@@ -935,7 +960,14 @@ function resumeFromPause() {
   state.awaitingLevelStart = false;
   state.heroResumeAnimMs = TIMINGS.HERO_RESUME_ANIM_MS;
   recordRunStartIfNeeded();
-  announceGameEvent(wasAwaiting ? `Level ${state.level} started.` : 'Game resumed.');
+  const exits = formatDirectionsList(
+    state.maze.getValidDirections(Math.round(state.hero.x), Math.round(state.hero.y))
+  );
+  announceGameEvent(
+    wasAwaiting
+      ? `Level ${state.level} started. Open: ${exits}.`
+      : `Game resumed. Open: ${exits}.`
+  );
 }
 
 function pauseGame() {
@@ -961,6 +993,9 @@ function advanceLevel() {
   state.input?.clearBuffer();
   resetSpecialPillsForLevel();
   resetPositions();
+  announceGameEvent(
+    `Game restarted. Level ${state.level}. ${state.paused ? 'Ready. Press a direction key or Enter to start.' : 'Started.'}`
+  );
 }
 
 function restartGame() {
@@ -986,6 +1021,9 @@ function restartGame() {
   state.input?.clearBuffer();
   resetSpecialPillsForLevel();
   resetPositions();
+  announceGameEvent(
+    `Game restarted. Level ${state.level}. ${state.paused ? 'Ready. Press a direction key or Enter to start.' : 'Started.'}`
+  );
 }
 
 function isHeroInHouse() {
@@ -1029,7 +1067,9 @@ function handleGhostCollisions() {
       state.input?.rumble(240, 0.7, 0.65);
       if (state.lives === 0) {
         state.gameOver = true;
-        announceGameEvent(`Game over. Final score ${state.score}.`);
+        announceGameEvent(
+          `Game over. Final score ${state.score}. Press Enter or Restart to play again.`
+        );
       } else {
         announceGameEvent(`Life lost. ${state.lives} ${state.lives === 1 ? 'life' : 'lives'} remaining.`);
       }
@@ -1246,6 +1286,17 @@ function update(dt) {
 
   state.heroHouseImmune = prefs.heroHouseImmunity && isHeroInHouse();
   handleGhostCollisions();
+  if (!state.paused && !state.gameOver && state.levelClearMs === 0 && !isAnyModalOpen()) {
+    const cue = srFeedback.evaluateGameplayCue({
+      nowMs: performance.now(),
+      enabled: prefs.screenReaderCues,
+      maze: state.maze,
+      hero: state.hero,
+      ghosts: state.ghosts,
+      overdriveMs: state.overdriveMs,
+    });
+    if (cue) announceGameEvent(cue, { isGameplayCue: true });
+  }
 }
 
 let lastTimestamp = null;
@@ -1597,6 +1648,7 @@ function syncPrefsModalInputs() {
   if (prefsUi.glowSelect) prefsUi.glowSelect.value = sourcePrefs.glowIntensity;
   if (prefsUi.animationSelect) prefsUi.animationSelect.value = sourcePrefs.animationMode;
   if (prefsUi.uiScaleSelect) prefsUi.uiScaleSelect.value = String(sourcePrefs.uiScale);
+  setToggleState(prefsUi.screenReaderCuesToggle, sourcePrefs.screenReaderCues);
   if (prefsUi.touchModeSelect) prefsUi.touchModeSelect.value = sourcePrefs.touchMode;
   if (prefsUi.dpadPositionSelect) prefsUi.dpadPositionSelect.value = sourcePrefs.dpadPosition;
   if (prefsUi.dpadSizeSelect) prefsUi.dpadSizeSelect.value = sourcePrefs.dpadSize;
@@ -1674,6 +1726,9 @@ function readDraftSnapshot() {
   if (prefsUi.swipeSensitivitySelect) base.swipeSensitivity = prefsUi.swipeSensitivitySelect.value;
   if (prefsUi.gamepadStyleSelect) base.gamepadStyle = prefsUi.gamepadStyleSelect.value;
   if (prefsUi.gamepadVibrationToggle) base.gamepadVibration = getToggleState(prefsUi.gamepadVibrationToggle);
+  if (prefsUi.screenReaderCuesToggle) {
+    base.screenReaderCues = getToggleState(prefsUi.screenReaderCuesToggle);
+  }
   if (prefsUi.soundEnabled) base.soundEnabled = getToggleState(prefsUi.soundEnabled);
   if (prefsUi.soundVolume) base.soundVolume = Number(prefsUi.soundVolume.value) / 100;
   if (prefsUi.musicEnabled) base.musicEnabled = getToggleState(prefsUi.musicEnabled);
@@ -1879,6 +1934,9 @@ function applyPrefs() {
   if (prefsUi.gamepadVibrationToggle) {
     prefs.gamepadVibration = getToggleState(prefsUi.gamepadVibrationToggle);
     state.input?.setGamepadVibration(prefs.gamepadVibration);
+  }
+  if (prefsUi.screenReaderCuesToggle) {
+    prefs.screenReaderCues = getToggleState(prefsUi.screenReaderCuesToggle);
   }
   if (prefsUi.soundEnabled) {
     prefs.soundEnabled = getToggleState(prefsUi.soundEnabled);
@@ -2478,10 +2536,33 @@ function init() {
     gamepadVibration: prefs.gamepadVibration,
   });
   for (const btn of touchDpadButtons) {
-    addManagedListener(btn, 'pointerdown', (event) => {
-      event.preventDefault();
+    let lastPointerDownAt = 0;
+    const activateDpad = () => {
+      if (isAnyModalOpen()) return;
       audio.unlock();
       state.input?.triggerDirection(btn.dataset.dpadDir);
+    };
+    addManagedListener(btn, 'pointerdown', (event) => {
+      if (event.pointerType === 'mouse' && event.button !== 0) return;
+      event.preventDefault();
+      lastPointerDownAt = performance.now();
+      activateDpad();
+    });
+    addManagedListener(btn, 'keydown', (event) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        lastPointerDownAt = 0;
+      }
+    });
+    addManagedListener(btn, 'click', (event) => {
+      if (
+        event.detail > 0 ||
+        (lastPointerDownAt > 0 && performance.now() - lastPointerDownAt < 600)
+      ) {
+        lastPointerDownAt = 0;
+        return;
+      }
+      lastPointerDownAt = 0;
+      activateDpad();
     });
   }
   syncTouchDpadVisibility();
@@ -2731,6 +2812,7 @@ function init() {
       updateUnsavedIndicator();
     }
   });
+  addManagedListener(prefsUi.screenReaderCuesToggle, 'click', onToggleButtonClick);
   addManagedListener(prefsUi.contrastSuggestBtn, 'click', onContrastSuggest);
   addManagedListener(prefsUi.themeResetBtn, 'click', () => resetThemeToDefault());
   addManagedListener(prefsUi.resetBtn, 'click', resetPrefsToDefault);
