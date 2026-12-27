@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-27
+
+### Added
+- **Vertical Immunity Pill Scaling (`src/maze.js`):** Increased the immunity (`PILL.POWER`) pill count by `+1` for every `25%` increase in vertical maze rows above Classic `21` rows (`+1` at `>= 27` rows, `+2` at `>= 32` rows), supporting both corner/edge and quadrant-randomized placement.
+- **Google Sans Default Font (`index.html`, `src/config.js`, `src/main.js`, `styles/main.css`):** Added Google Fonts `Google Sans` support with updated CSP and `system-ui` fallback, and set it as the default font.
+- **HUD & Gameplay Status Enhancements (`index.html`, `styles/main.css`, `src/main.js`):**
+  - Bolded HUD labels (`SCORE`, `HIGH SCORE`, `LEVEL`, `LIVES`).
+  - Added a brief score-change pop animation on `#hud-score`, a `NEW RECORD` badge when beating the high score during a run, a level-transition announcement (`LVL X!`), and small heart life icons alongside the numeric `LIVES` count.
+  - Added a `.status-strip` above the maze displaying the live gameplay state (`READY`, `PLAYING`, `PAUSED`, `LEVEL CLEARED`, `GAME OVER`) alongside the Overdrive bar and remaining seconds (`0.0s`).
+- **Visible Reset Buttons (`index.html`, `styles/main.css`):** Added reset SVG icons and high-contrast cyan `.btn-reset` styling to `RESET THEME` and `RESET TO DEFAULT` in Settings, and aligned the Theme Live Preview HUD with bold labels and the status strip.
+
 ## [1.2.4] - 2026-12-27
 
 ### Added

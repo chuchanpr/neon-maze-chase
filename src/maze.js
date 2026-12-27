@@ -239,8 +239,15 @@ function isFullyConnected(grid, cols, rows, start) {
   return reached === totalWalkable;
 }
 
+function getTargetPowerPillCount(rows) {
+  const extra = Math.max(0, Math.floor((rows - GRID.ROWS) / (GRID.ROWS * 0.25)));
+  return 4 + extra;
+}
+
 function placePowerPills(grid, pills, cols, rows, rand, layout, randomizePowerPills) {
   const { hubBounds, heroSpawn } = layout;
+  const targetCount = getTargetPowerPillCount(rows);
+
   if (!randomizePowerPills) {
     const powerAnchors = [
       { x: 1, y: 1 },
@@ -248,9 +255,39 @@ function placePowerPills(grid, pills, cols, rows, rand, layout, randomizePowerPi
       { x: 1, y: rows - 2 },
       { x: cols - 2, y: rows - 2 },
     ];
+    let placed = 0;
     for (const pos of powerAnchors) {
       if (grid[pos.y][pos.x] === TILE.CORRIDOR) {
         pills[pos.y][pos.x] = PILL.POWER;
+        placed += 1;
+      }
+    }
+
+    const extraNeeded = targetCount - placed;
+    if (extraNeeded <= 0) return;
+
+    const spanY = Math.max(1, rows - 4);
+    for (let i = 1; i <= extraNeeded; i += 1) {
+      const targetY = Math.max(2, Math.min(rows - 3, Math.round(2 + (spanY * i) / (extraNeeded + 1))));
+      const preferLeft = i % 2 === 1;
+      let best = null;
+      let bestDist = Infinity;
+
+      for (let y = 1; y < rows - 1; y += 1) {
+        for (let x = 1; x < cols - 1; x += 1) {
+          if (grid[y][x] !== TILE.CORRIDOR || pills[y][x] !== PILL.NONE) continue;
+          if (x === heroSpawn.x && y === heroSpawn.y) continue;
+          const edgeX = preferLeft ? 1 : cols - 2;
+          const dist = Math.abs(y - targetY) * 2 + Math.abs(x - edgeX);
+          if (dist < bestDist) {
+            bestDist = dist;
+            best = { x, y };
+          }
+        }
+      }
+
+      if (best) {
+        pills[best.y][best.x] = PILL.POWER;
       }
     }
     return;
@@ -277,10 +314,10 @@ function placePowerPills(grid, pills, cols, rows, rand, layout, randomizePowerPi
     placed += 1;
   }
 
-  if (placed < 4) {
+  if (placed < targetCount) {
     shuffleInPlace(allEligible, rand);
     for (const pos of allEligible) {
-      if (placed >= 4) break;
+      if (placed >= targetCount) break;
       if (pills[pos.y][pos.x] !== PILL.NONE) continue;
       pills[pos.y][pos.x] = PILL.POWER;
       placed += 1;
