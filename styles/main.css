@@ -1058,3 +1058,135 @@ body {
 :root[data-glow='high'] .hud {
   box-shadow: 0 0 14px rgb(0 240 255 / 18%);
 }
+
+.pref-advanced {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px 10px;
+  background: var(--bg);
+}
+
+.pref-advanced-summary {
+  cursor: pointer;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--cyan);
+  user-select: none;
+}
+
+.pref-advanced-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.pref-keybinds-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pref-keybind-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.pref-key-btn {
+  min-width: 110px;
+  padding: 5px 10px;
+  background: var(--bg);
+  color: var(--cyan);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font: inherit;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: center;
+}
+
+.pref-key-btn:hover {
+  border-color: var(--cyan);
+}
+
+.pref-key-btn[data-capturing='true'] {
+  background: rgb(0 240 255 / 16%);
+  border-color: var(--cyan);
+  color: var(--text);
+}
+
+.gamepad-status {
+  font-size: 0.74rem;
+  color: var(--muted);
+  padding: 6px 8px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.gamepad-status[data-connected='true'] {
+  color: var(--hud-green);
+  border-color: rgb(74 222 128 / 45%);
+}
+
+.touch-dpad[hidden] {
+  display: none;
+}
+
+.touch-dpad {
+  display: grid;
+  grid-template-columns: repeat(3, 46px);
+  grid-template-rows: repeat(2, 42px);
+  gap: 6px;
+  justify-content: center;
+  align-items: center;
+  touch-action: manipulation;
+}
+
+.dpad-btn {
+  width: 46px;
+  height: 42px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface);
+  color: var(--cyan);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.dpad-btn:active {
+  background: rgb(0 240 255 / 20%);
+  border-color: var(--cyan);
+}
+
+.dpad-up {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.dpad-left {
+  grid-column: 1;
+  grid-row: 2;
+}
+
+.dpad-down {
+  grid-column: 2;
+  grid-row: 2;
+}
+
+.dpad-right {
+  grid-column: 3;
+  grid-row: 2;
+}

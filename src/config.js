@@ -179,3 +179,61 @@ export const GLOW_LEVELS = Object.freeze({
 });
 
 export const UI_SCALES = Object.freeze([0.9, 1, 1.15, 1.3]);
+
+export const STARTING_LEVELS = Object.freeze([1, 2, 3, 5]);
+
+export const DIFFICULTY_PRESETS = Object.freeze({
+  easy: Object.freeze({
+    label: 'Easy',
+    ghostSpeed: 0.75,
+    ghostAggression: 'low',
+    pillVisibility: 'enhanced',
+    gameSpeed: 0.75,
+    startingLevel: 1,
+    startingLives: 3,
+    extraLives: true,
+  }),
+  normal: Object.freeze({
+    label: 'Normal',
+    ghostSpeed: 1,
+    ghostAggression: 'normal',
+    pillVisibility: 'normal',
+    gameSpeed: 1,
+    startingLevel: 1,
+    startingLives: 2,
+    extraLives: true,
+  }),
+  hard: Object.freeze({
+    label: 'Hard',
+    ghostSpeed: 1.25,
+    ghostAggression: 'high',
+    pillVisibility: 'normal',
+    gameSpeed: 1.25,
+    startingLevel: 1,
+    startingLives: 2,
+    extraLives: false,
+  }),
+});
+
+export const SWIPE_SENSITIVITY_PX = Object.freeze({
+  low: 36,
+  normal: 24,
+  high: 14,
+});
+
+export const DEFAULT_KEYBINDS = Object.freeze({
+  up: 'ArrowUp',
+  down: 'ArrowDown',
+  left: 'ArrowLeft',
+  right: 'ArrowRight',
+  pause: 'p',
+  restart: 'r',
+  settings: 'o',
+  help: '?',
+});
+
+export const GAMEPAD_BUTTON_LABELS = Object.freeze({
+  generic: Object.freeze({ label: 'Generic', confirm: 'Btn 1', pause: 'Start', restart: 'Btn 4' }),
+  xbox: Object.freeze({ label: 'Xbox', confirm: 'A', pause: 'Menu', restart: 'Y' }),
+  playstation: Object.freeze({ label: 'PlayStation', confirm: '✕', pause: 'Options', restart: '△' }),
+});
