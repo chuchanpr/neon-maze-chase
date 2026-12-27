@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.2.4] - 2026-12-27
+
+### Added
+- **Theme Contrast Checker & Independent Reset Theme (`index.html`, `styles/main.css`, `src/theme.js`, `src/main.js`):** Added a live WCAG 2.1 contrast checker in the Settings `THEMES` section showing `AA PASS` (`>= 4.5:1`) or `LOW CONTRAST (< 4.5:1)` with a one-click high-contrast text-color suggestion (`#000000` / `#ffffff`) that never silently overrides user-chosen colors, plus an independent `RESET THEME` button that restores Appearance, Theme, and Font without resetting gameplay or audio preferences.
+
 ## [1.2.3] - 2026-12-27
 
 ### Added

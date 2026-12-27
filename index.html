@@ -96,7 +96,10 @@
       </h2>
 
       <section class="pref-section" aria-labelledby="pref-sec-themes">
-        <h3 class="pref-section-title" id="pref-sec-themes">THEMES</h3>
+        <div class="pref-section-header">
+          <h3 class="pref-section-title" id="pref-sec-themes">THEMES</h3>
+          <button type="button" class="btn-secondary btn-compact" id="btn-theme-reset">RESET THEME</button>
+        </div>
 
         <div class="pref-row">
           <div class="pref-label-wrap">
@@ -175,6 +178,11 @@
             </div>
             <input class="pref-color" id="pref-color-text" type="color" value="#e2e8f0">
           </div>
+        </div>
+
+        <div class="contrast-status" id="pref-contrast-status" data-pass="true" aria-live="polite">
+          <span class="contrast-badge" id="pref-contrast-badge">21.0:1 · AA PASS</span>
+          <button type="button" class="btn-secondary btn-compact" id="btn-contrast-suggest" hidden>USE #FFFFFF</button>
         </div>
 
         <section class="theme-preview" aria-label="Theme live preview">

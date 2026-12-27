@@ -6,7 +6,7 @@ import { createInput } from './input.js';
 import { createMaze, normalizeOddSize, PILL, TILE } from './maze.js';
 import { createRenderer } from './renderer.js';
 import { clearHighScore, loadHighScore, saveHighScore } from './storage.js';
-import { createThemeManager } from './theme.js';
+import { createThemeManager, getContrastRatio, suggestAccessibleTextColor } from './theme.js';
 import { renderThemePreview } from './theme-preview.js';
 
 const MAX_MOBILE_GRID_DIM = 55;
@@ -48,6 +48,10 @@ const prefsUi = {
   fontSelect: document.getElementById('pref-font-family'),
   colorBgInput: document.getElementById('pref-color-bg'),
   colorTextInput: document.getElementById('pref-color-text'),
+  contrastStatus: document.getElementById('pref-contrast-status'),
+  contrastBadge: document.getElementById('pref-contrast-badge'),
+  contrastSuggestBtn: document.getElementById('btn-contrast-suggest'),
+  themeResetBtn: document.getElementById('btn-theme-reset'),
   themePreviewCanvas: document.getElementById('theme-preview-canvas'),
   clearBtn: document.getElementById('btn-clear-high-score'),
   status: document.getElementById('prefs-status'),
@@ -182,6 +186,28 @@ const state = {
 
 let wasPausedBeforePrefs = false;
 
+function updateContrastStatus() {
+  if (!state.theme || !prefsUi.contrastStatus || !prefsUi.contrastBadge) return;
+  const ratio = getContrastRatio(state.theme.bg, state.theme.text);
+  const pass = ratio >= 4.5;
+  prefsUi.contrastStatus.dataset.pass = pass ? 'true' : 'false';
+  prefsUi.contrastBadge.textContent = pass
+    ? `${ratio.toFixed(1)}:1 · AA PASS`
+    : `${ratio.toFixed(1)}:1 · LOW CONTRAST (< 4.5:1)`;
+
+  if (prefsUi.contrastSuggestBtn) {
+    if (pass) {
+      prefsUi.contrastSuggestBtn.hidden = true;
+      delete prefsUi.contrastSuggestBtn.dataset.suggested;
+    } else {
+      const suggested = suggestAccessibleTextColor(state.theme.bg);
+      prefsUi.contrastSuggestBtn.dataset.suggested = suggested;
+      prefsUi.contrastSuggestBtn.textContent = `USE ${suggested.toUpperCase()}`;
+      prefsUi.contrastSuggestBtn.hidden = false;
+    }
+  }
+}
+
 function syncThemeInputs() {
   const themeState = themeManager.getState();
   const activeColors = themeState.customColors[themeState.activeScheme];
@@ -189,6 +215,7 @@ function syncThemeInputs() {
   if (prefsUi.themePresetSelect) prefsUi.themePresetSelect.value = themeState.preset;
   if (prefsUi.colorBgInput) prefsUi.colorBgInput.value = activeColors.bg;
   if (prefsUi.colorTextInput) prefsUi.colorTextInput.value = activeColors.text;
+  updateContrastStatus();
 }
 
 function updateThemePreview() {
@@ -749,13 +776,21 @@ function applyFontFamily(key) {
   updateThemePreview();
 }
 
+function resetThemeToDefault({ silent = false } = {}) {
+  applyFontFamily(DEFAULT_PREFS.fontFamily);
+  if (prefsUi.fontSelect) prefsUi.fontSelect.value = prefs.fontFamily;
+  themeManager.setMode('system');
+  themeManager.setPreset('classic');
+  if (!silent && prefsUi.status) {
+    prefsUi.status.textContent = 'Theme reset to default';
+  }
+}
+
 function resetPrefsToDefault() {
   Object.assign(prefs, DEFAULT_PREFS);
   audio.setEnabled(prefs.soundEnabled);
   audio.setVolume(prefs.soundVolume);
-  applyFontFamily(prefs.fontFamily);
-  themeManager.setMode('system');
-  themeManager.setPreset('classic');
+  resetThemeToDefault({ silent: true });
   syncAudioUi();
   syncPrefsModalInputs();
   if (prefsUi.status) prefsUi.status.textContent = 'Defaults restored (high score kept)';
@@ -785,6 +820,13 @@ function onCustomColorInput() {
     bg: prefsUi.colorBgInput?.value,
     text: prefsUi.colorTextInput?.value,
   });
+}
+
+function onContrastSuggest() {
+  const suggested = prefsUi.contrastSuggestBtn?.dataset.suggested;
+  if (!suggested) return;
+  const scheme = themeManager.getState().activeScheme;
+  themeManager.setCustomColors(scheme, { text: suggested });
 }
 
 function onClearHighScore() {
@@ -916,6 +958,8 @@ function init() {
   prefsUi.fontSelect?.addEventListener('change', onFontFamilyChange);
   prefsUi.colorBgInput?.addEventListener('input', onCustomColorInput);
   prefsUi.colorTextInput?.addEventListener('input', onCustomColorInput);
+  prefsUi.contrastSuggestBtn?.addEventListener('click', onContrastSuggest);
+  prefsUi.themeResetBtn?.addEventListener('click', () => resetThemeToDefault());
   prefsUi.resetBtn?.addEventListener('click', resetPrefsToDefault);
   prefsUi.cancelBtn?.addEventListener('click', closePrefsModal);
   prefsUi.applyBtn?.addEventListener('click', applyPrefs);

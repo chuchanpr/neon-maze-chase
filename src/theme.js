@@ -114,6 +114,20 @@ function relativeLuminance({ r, g, b }) {
   return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
 }
 
+export function getContrastRatio(bgHex, textHex) {
+  const l1 = relativeLuminance(parseHexRgb(bgHex));
+  const l2 = relativeLuminance(parseHexRgb(textHex));
+  const lighter = Math.max(l1, l2);
+  const darker = Math.min(l1, l2);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+export function suggestAccessibleTextColor(bgHex) {
+  const blackRatio = getContrastRatio(bgHex, '#000000');
+  const whiteRatio = getContrastRatio(bgHex, '#ffffff');
+  return whiteRatio >= blackRatio ? '#ffffff' : '#000000';
+}
+
 function buildCustomPalette(bgHex, textHex) {
   const bgRgb = parseHexRgb(bgHex);
   const textRgb = parseHexRgb(textHex);
