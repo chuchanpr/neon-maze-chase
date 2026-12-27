@@ -215,11 +215,90 @@
             </div>
             <input class="pref-color" id="pref-color-text" type="color" value="#e2e8f0">
           </div>
+          <div class="pref-row">
+            <div class="pref-label-wrap">
+              <svg class="pref-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="9"></circle>
+              </svg>
+              <label class="pref-label" for="pref-color-accent">ACCENT COLOR</label>
+              <span class="pref-default">Default: #00f0ff / #0284c7</span>
+            </div>
+            <input class="pref-color" id="pref-color-accent" type="color" value="#00f0ff">
+          </div>
+          <div class="pref-row">
+            <div class="pref-label-wrap">
+              <svg class="pref-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="4" y="4" width="16" height="16" rx="2"></rect>
+                <path d="M4 12h16"></path>
+              </svg>
+              <label class="pref-label" for="pref-wall-mode">MAZE WALLS</label>
+              <span class="pref-default">Default: Auto (Per-Level)</span>
+            </div>
+            <div class="pref-wall-wrap">
+              <select class="pref-select" id="pref-wall-mode">
+                <option value="auto" selected>Auto (Per-Level)</option>
+                <option value="custom">Custom</option>
+              </select>
+              <input class="pref-color pref-color-wall" id="pref-color-wall" type="color" value="#00f0ff" aria-label="Custom maze wall color" hidden>
+            </div>
+          </div>
+        </div>
+
+        <div class="pref-colors-grid">
+          <div class="pref-row">
+            <div class="pref-label-wrap">
+              <label class="pref-label" for="pref-ghost-palette">GHOST PALETTE</label>
+              <span class="pref-default">Default: Classic Neon</span>
+            </div>
+            <select class="pref-select" id="pref-ghost-palette">
+              <option value="classic" selected>Classic Neon</option>
+              <option value="pastel">Pastel</option>
+              <option value="high-contrast">High Contrast</option>
+              <option value="colorblind">Colorblind-Safe</option>
+            </select>
+          </div>
+          <div class="pref-row">
+            <div class="pref-label-wrap">
+              <label class="pref-label" for="pref-glow-intensity">GLOW INTENSITY</label>
+              <span class="pref-default">Default: Medium</span>
+            </div>
+            <select class="pref-select" id="pref-glow-intensity">
+              <option value="off">Off</option>
+              <option value="low">Low</option>
+              <option value="medium" selected>Medium</option>
+              <option value="high">High</option>
+            </select>
+          </div>
+          <div class="pref-row">
+            <div class="pref-label-wrap">
+              <label class="pref-label" for="pref-animation-mode">ANIMATION</label>
+              <span class="pref-default">Default: Full</span>
+            </div>
+            <select class="pref-select" id="pref-animation-mode">
+              <option value="full" selected>Full</option>
+              <option value="reduced">Reduced</option>
+            </select>
+          </div>
+          <div class="pref-row">
+            <div class="pref-label-wrap">
+              <label class="pref-label" for="pref-ui-scale">UI SCALE</label>
+              <span class="pref-default">Default: 100%</span>
+            </div>
+            <select class="pref-select" id="pref-ui-scale">
+              <option value="0.9">90%</option>
+              <option value="1" selected>100%</option>
+              <option value="1.1">110%</option>
+              <option value="1.25">125%</option>
+            </select>
+          </div>
         </div>
 
         <div class="contrast-status" id="pref-contrast-status" data-pass="true" aria-live="polite">
-          <span class="contrast-badge" id="pref-contrast-badge">21.0:1 · AA PASS</span>
-          <button type="button" class="btn-secondary btn-compact" id="btn-contrast-suggest" hidden>USE #FFFFFF</button>
+          <div class="contrast-header">
+            <span class="contrast-badge" id="pref-contrast-badge">21.0:1 · ALL PASS</span>
+            <button type="button" class="btn-secondary btn-compact" id="btn-contrast-suggest" hidden>USE #FFFFFF</button>
+          </div>
+          <div class="contrast-list" id="pref-contrast-list"></div>
         </div>
 
         <section class="theme-preview" aria-label="Theme live preview">

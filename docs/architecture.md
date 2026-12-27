@@ -132,7 +132,9 @@ At every tile center, each active ghost queries `maze.getValidDirections(tileX, 
 
 - Session-scoped in memory (preserving the cookie-only persistence rule).
 - Defaults to `System` (`prefers-color-scheme`) with `Classic` pure Black (`#000000`) in Dark mode and pure White (`#ffffff`) in Light mode.
-- Curated presets (`classic`, `midnight-paper`, `slate-ivory`) and `custom` background/text pickers derive `surface`, `border`, `muted`, `accent`, `gridLine`, `pillStandard`, `overlayBg`, and `backdrop` while keeping neon maze walls, hero, ghosts, and special pills unchanged.
+- Curated presets (`classic`, `midnight-paper`, `slate-ivory`) and `custom` background/text/accent pickers derive `surface`, `border`, `muted`, `accent`, `buttonText`, `gridLine`, `pillStandard`, `overlayBg`, and `backdrop`. Custom accent updates both UI `--cyan` and in-game Hero / Power Pill colors.
+- Supports independent Maze Wall color (`Auto (Per-Level)` cycling or `Custom` color override), Ghost palette presets (`Classic Neon`, `Pastel`, `High Contrast`, `Colorblind-Safe`), Glow intensity (`Off`, `Low`, `Medium`, `High`), Animation mode (`Full`, `Reduced`), and UI scale (`90%`, `100%`, `110%`, `125%`).
+- `evaluateThemeContrast()` checks 6 accessibility categories: `Main Text` (>= 4.5:1), `Muted Text` (>= 4.5:1), `Button Text` (>= 4.5:1), `Input Borders` (>= 3.0:1), `HUD Labels` (>= 4.5:1), and `Game Objects` (>= 3.0:1).
 
 ---
 

@@ -98,6 +98,12 @@ function toHex(r, g, b) {
   return `#${[clamp(r), clamp(g), clamp(b)].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
 }
 
+export function hexToRgba(hex, alpha) {
+  const { r, g, b } = parseHexRgb(hex);
+  const clamped = Math.max(0, Math.min(1, alpha));
+  return `rgba(${r}, ${g}, ${b}, ${clamped.toFixed(2)})`;
+}
+
 function mixRgb(a, b, ratio) {
   return {
     r: a.r + (b.r - a.r) * ratio,
@@ -128,7 +134,44 @@ export function suggestAccessibleTextColor(bgHex) {
   return whiteRatio >= blackRatio ? '#ffffff' : '#000000';
 }
 
-function buildCustomPalette(bgHex, textHex) {
+export function evaluateThemeContrast(theme, { wallStroke, ghostPalette } = {}) {
+  if (!theme) return { pass: true, items: [] };
+  const mainRatio = getContrastRatio(theme.bg, theme.text);
+  const mutedRatio = getContrastRatio(theme.surface, theme.muted);
+  const primaryBtnRatio = getContrastRatio(theme.accent, theme.buttonText ?? suggestAccessibleTextColor(theme.accent));
+  const outlineBtnRatio = getContrastRatio(theme.surface, theme.accent);
+  const buttonRatio = Math.min(primaryBtnRatio, outlineBtnRatio);
+  const borderRatio = getContrastRatio(theme.surface, theme.border);
+  const hudLabelRatio = getContrastRatio(theme.surface, theme.muted);
+
+  const objectColors = [theme.accent, theme.pillStandard];
+  if (wallStroke) objectColors.push(wallStroke);
+  if (ghostPalette) {
+    objectColors.push(
+      ghostPalette.cipher,
+      ghostPalette.vector,
+      ghostPalette.glitch,
+      ghostPalette.proxy
+    );
+  }
+  const gameObjectRatio = Math.min(...objectColors.map((color) => getContrastRatio(theme.bg, color)));
+
+  const items = [
+    { id: 'mainText', label: 'Main Text', ratio: mainRatio, threshold: 4.5, pass: mainRatio >= 4.5 },
+    { id: 'mutedText', label: 'Muted Text', ratio: mutedRatio, threshold: 4.5, pass: mutedRatio >= 4.5 },
+    { id: 'buttonText', label: 'Button Text', ratio: buttonRatio, threshold: 4.5, pass: buttonRatio >= 4.5 },
+    { id: 'inputBorders', label: 'Input Borders', ratio: borderRatio, threshold: 3.0, pass: borderRatio >= 3.0 },
+    { id: 'hudLabels', label: 'HUD Labels', ratio: hudLabelRatio, threshold: 4.5, pass: hudLabelRatio >= 4.5 },
+    { id: 'gameObjects', label: 'Game Objects', ratio: gameObjectRatio, threshold: 3.0, pass: gameObjectRatio >= 3.0 },
+  ];
+
+  return {
+    pass: items.every((item) => item.pass),
+    items,
+  };
+}
+
+function buildCustomPalette(bgHex, textHex, accentHex) {
   const bgRgb = parseHexRgb(bgHex);
   const textRgb = parseHexRgb(textHex);
   const isLight = relativeLuminance(bgRgb) > 0.45;
@@ -136,6 +179,7 @@ function buildCustomPalette(bgHex, textHex) {
   const borderRgb = mixRgb(bgRgb, textRgb, isLight ? 0.2 : 0.22);
   const mutedRgb = mixRgb(bgRgb, textRgb, 0.58);
   const pillRgb = mixRgb(bgRgb, textRgb, 0.8);
+  const accent = accentHex || (isLight ? '#0284c7' : '#00f0ff');
 
   return {
     isLight,
@@ -144,7 +188,8 @@ function buildCustomPalette(bgHex, textHex) {
     surface: toHex(surfaceRgb.r, surfaceRgb.g, surfaceRgb.b),
     border: toHex(borderRgb.r, borderRgb.g, borderRgb.b),
     muted: toHex(mutedRgb.r, mutedRgb.g, mutedRgb.b),
-    accent: isLight ? '#0284c7' : '#00f0ff',
+    accent,
+    buttonText: suggestAccessibleTextColor(accent),
     gridLine: `rgba(${textRgb.r}, ${textRgb.g}, ${textRgb.b}, ${isLight ? 0.12 : 0.18})`,
     pillStandard: toHex(pillRgb.r, pillRgb.g, pillRgb.b),
     overlayBg: `rgba(${bgRgb.r}, ${bgRgb.g}, ${bgRgb.b}, ${isLight ? 0.8 : 0.78})`,
@@ -160,9 +205,14 @@ export function createThemeManager({ onChange } = {}) {
   const state = {
     mode: 'system',
     preset: 'classic',
+    wallColorMode: 'auto',
+    wallCustomColor: {
+      dark: '#00f0ff',
+      light: '#0284c7',
+    },
     customColors: {
-      dark: { bg: '#000000', text: '#e2e8f0' },
-      light: { bg: '#ffffff', text: '#0f172a' },
+      dark: { bg: '#000000', text: '#e2e8f0', accent: '#00f0ff' },
+      light: { bg: '#ffffff', text: '#0f172a', accent: '#0284c7' },
     },
   };
 
@@ -173,13 +223,31 @@ export function createThemeManager({ onChange } = {}) {
 
   function resolveTheme() {
     const scheme = getActiveScheme();
+    let base;
     if (state.preset === 'custom') {
-      return buildCustomPalette(state.customColors[scheme].bg, state.customColors[scheme].text);
+      const custom = state.customColors[scheme];
+      base = buildCustomPalette(custom.bg, custom.text, custom.accent);
+    } else {
+      const presetEntry = THEME_PRESETS[state.preset] ?? THEME_PRESETS.classic;
+      const entry = presetEntry[scheme];
+      const accent = state.customColors[scheme].accent || entry.accent;
+      base = {
+        isLight: scheme === 'light',
+        ...entry,
+        accent,
+        buttonText: suggestAccessibleTextColor(accent),
+      };
     }
-    const presetEntry = THEME_PRESETS[state.preset] ?? THEME_PRESETS.classic;
+
+    const wallStroke =
+      state.wallColorMode === 'custom' ? state.wallCustomColor[scheme] : null;
+    const wallGlow = wallStroke ? hexToRgba(wallStroke, 0.25) : null;
+
     return {
-      isLight: scheme === 'light',
-      ...presetEntry[scheme],
+      ...base,
+      wallColorMode: state.wallColorMode,
+      wallStroke,
+      wallGlow,
     };
   }
 
@@ -192,6 +260,7 @@ export function createThemeManager({ onChange } = {}) {
     rootStyle.setProperty('--text', resolved.text);
     rootStyle.setProperty('--muted', resolved.muted);
     rootStyle.setProperty('--cyan', resolved.accent);
+    rootStyle.setProperty('--btn-text', resolved.buttonText);
     rootStyle.setProperty('--backdrop', resolved.backdrop);
     onChange?.(resolved);
     return resolved;
@@ -209,6 +278,8 @@ export function createThemeManager({ onChange } = {}) {
     getState: () => ({
       mode: state.mode,
       preset: state.preset,
+      wallColorMode: state.wallColorMode,
+      wallCustomColor: { ...state.wallCustomColor },
       activeScheme: getActiveScheme(),
       customColors: {
         dark: { ...state.customColors.dark },
@@ -226,17 +297,34 @@ export function createThemeManager({ onChange } = {}) {
       state.preset = preset;
       if (preset !== 'custom') {
         const entry = THEME_PRESETS[preset];
-        state.customColors.dark = { bg: entry.dark.bg, text: entry.dark.text };
-        state.customColors.light = { bg: entry.light.bg, text: entry.light.text };
+        state.customColors.dark = { bg: entry.dark.bg, text: entry.dark.text, accent: entry.dark.accent };
+        state.customColors.light = { bg: entry.light.bg, text: entry.light.text, accent: entry.light.accent };
       }
       applyTheme();
     },
-    setCustomColors(scheme, { bg, text }) {
+    setCustomColors(scheme, { bg, text, accent }) {
       const target = scheme === 'light' ? 'light' : 'dark';
-      state.preset = 'custom';
+      if (bg || text) state.preset = 'custom';
       if (bg) state.customColors[target].bg = bg;
       if (text) state.customColors[target].text = text;
+      if (accent) state.customColors[target].accent = accent;
       applyTheme();
+    },
+    setWallColor(mode, color) {
+      if (mode === 'auto' || mode === 'custom') {
+        state.wallColorMode = mode;
+      }
+      if (color) {
+        const scheme = getActiveScheme();
+        state.wallCustomColor[scheme] = color;
+      }
+      applyTheme();
+    },
+    resetCustomizations() {
+      state.wallColorMode = 'auto';
+      state.wallCustomColor = { dark: '#00f0ff', light: '#0284c7' };
+      state.mode = 'system';
+      this.setPreset('classic');
     },
     apply: applyTheme,
     destroy: () => {

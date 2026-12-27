@@ -1,5 +1,6 @@
-import { COLORS, TIMINGS } from './config.js';
+import { COLORS, GLOW_LEVELS, TIMINGS } from './config.js';
 import { PILL, TILE } from './maze.js';
+import { hexToRgba } from './theme.js';
 
 function renderGrid(ctx, width, height, cell, cols, rows, theme) {
   ctx.strokeStyle = theme.gridLine;
@@ -18,8 +19,33 @@ function renderGrid(ctx, width, height, cell, cols, rows, theme) {
   ctx.stroke();
 }
 
-function renderMaze(ctx, maze, cell) {
-  const theme = COLORS.LEVEL_THEMES[(maze.level - 1) % COLORS.LEVEL_THEMES.length];
+function getGlowFactor(glowIntensity) {
+  return GLOW_LEVELS[glowIntensity] ?? GLOW_LEVELS.medium;
+}
+
+function resolveWallTheme(maze, theme, glowFactor) {
+  const base =
+    theme?.wallColorMode === 'custom' && theme.wallStroke
+      ? { wallStroke: theme.wallStroke, wallGlow: theme.wallGlow }
+      : COLORS.LEVEL_THEMES[(maze.level - 1) % COLORS.LEVEL_THEMES.length];
+
+  if (glowFactor === 0) {
+    return { wallStroke: base.wallStroke, wallGlow: null };
+  }
+  return {
+    wallStroke: base.wallStroke,
+    wallGlow: hexToRgba(base.wallStroke, Math.min(0.45, 0.25 * glowFactor)),
+  };
+}
+
+function renderMaze(ctx, maze, cell, theme, glowFactor) {
+  const wallTheme = resolveWallTheme(maze, theme, glowFactor);
+
+  ctx.save();
+  if (glowFactor > 1) {
+    ctx.shadowColor = wallTheme.wallStroke;
+    ctx.shadowBlur = 6;
+  }
 
   for (let y = 0; y < maze.rows; y += 1) {
     for (let x = 0; x < maze.cols; x += 1) {
@@ -28,9 +54,11 @@ function renderMaze(ctx, maze, cell) {
       const tile = maze.grid[y][x];
 
       if (tile === TILE.WALL) {
-        ctx.fillStyle = theme.wallGlow;
-        ctx.fillRect(px + 1, py + 1, cell - 2, cell - 2);
-        ctx.strokeStyle = theme.wallStroke;
+        if (wallTheme.wallGlow) {
+          ctx.fillStyle = wallTheme.wallGlow;
+          ctx.fillRect(px + 1, py + 1, cell - 2, cell - 2);
+        }
+        ctx.strokeStyle = wallTheme.wallStroke;
         ctx.lineWidth = 1.5;
         ctx.strokeRect(px + 2, py + 2, cell - 4, cell - 4);
       } else if (tile === TILE.HUB) {
@@ -42,11 +70,12 @@ function renderMaze(ctx, maze, cell) {
       }
     }
   }
+  ctx.restore();
 }
 
-function renderWarpPortals(ctx, maze, cell, elapsedSec) {
+function renderWarpPortals(ctx, maze, cell, elapsedSec, reducedMotion) {
   if (!maze.warpTunnels) return;
-  const alpha = 0.55 + 0.35 * Math.sin(elapsedSec * 4.5);
+  const alpha = reducedMotion ? 0.75 : 0.55 + 0.35 * Math.sin(elapsedSec * 4.5);
   ctx.save();
   ctx.strokeStyle = COLORS.WARP_PORTAL;
   ctx.fillStyle = `rgba(167, 139, 250, ${(alpha * 0.25).toFixed(2)})`;
@@ -97,8 +126,19 @@ function isSpecialExpiring(remainingMs, elapsedSec) {
   );
 }
 
-function renderPills(ctx, maze, cell, elapsedSec, specialPills, theme, fontFamily) {
-  const pulse = 0.82 + 0.18 * Math.sin(elapsedSec * 5);
+function renderPills(
+  ctx,
+  maze,
+  cell,
+  elapsedSec,
+  specialPills,
+  theme,
+  fontFamily,
+  glowFactor,
+  reducedMotion
+) {
+  const pulse = reducedMotion ? 1 : 0.82 + 0.18 * Math.sin(elapsedSec * 5);
+  const accent = theme.accent || COLORS.PILL_POWER;
 
   for (let y = 0; y < maze.rows; y += 1) {
     for (let x = 0; x < maze.cols; x += 1) {
@@ -115,13 +155,15 @@ function renderPills(ctx, maze, cell, elapsedSec, specialPills, theme, fontFamil
         ctx.fill();
       } else if (pill === PILL.POWER) {
         const radius = Math.max(4, cell * 0.24 * pulse);
-        ctx.strokeStyle = 'rgba(0, 240, 255, 0.45)';
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.arc(cx, cy, radius + 2.5, 0, Math.PI * 2);
-        ctx.stroke();
+        if (glowFactor > 0) {
+          ctx.strokeStyle = hexToRgba(accent, Math.min(0.8, 0.45 * glowFactor));
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(cx, cy, radius + 2.5, 0, Math.PI * 2);
+          ctx.stroke();
+        }
 
-        ctx.fillStyle = COLORS.PILL_POWER;
+        ctx.fillStyle = accent;
         ctx.beginPath();
         ctx.arc(cx, cy, radius, 0, Math.PI * 2);
         ctx.fill();
@@ -191,31 +233,37 @@ function renderHero(
   elapsedSec,
   heroResumeAnimMs = 0,
   highlighted = false,
-  houseImmune = false
+  houseImmune = false,
+  theme = null,
+  glowFactor = 1,
+  reducedMotion = false
 ) {
+  const heroColor = theme?.accent || COLORS.HERO;
   const heroX = (hero.x + 0.5) * cell;
   const heroY = (hero.y + 0.5) * cell;
-  const baseRadius = Math.max(4, cell * 0.32 * (0.9 + 0.1 * Math.sin(elapsedSec * 6)));
+  const baseRadius = reducedMotion
+    ? Math.max(4, cell * 0.32)
+    : Math.max(4, cell * 0.32 * (0.9 + 0.1 * Math.sin(elapsedSec * 6)));
   let radius = baseRadius;
 
   if (highlighted) {
-    const pulse = 0.5 + 0.5 * Math.sin(elapsedSec * 6);
+    const pulse = reducedMotion ? 0.5 : 0.5 + 0.5 * Math.sin(elapsedSec * 6);
     ctx.save();
-    ctx.fillStyle = `rgba(0, 240, 255, ${(0.18 + 0.12 * pulse).toFixed(2)})`;
+    ctx.fillStyle = hexToRgba(heroColor, 0.18 + 0.12 * pulse);
     ctx.beginPath();
     ctx.arc(heroX, heroY, baseRadius * 2.1, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = COLORS.HERO;
+    ctx.strokeStyle = heroColor;
     ctx.lineWidth = 2.5;
     ctx.beginPath();
     ctx.arc(heroX, heroY, baseRadius * (1.55 + 0.2 * pulse), 0, Math.PI * 2);
     ctx.stroke();
     ctx.restore();
-  } else if (heroResumeAnimMs > 0) {
+  } else if (heroResumeAnimMs > 0 && !reducedMotion) {
     const t = 1 - Math.max(0, Math.min(1, heroResumeAnimMs / TIMINGS.HERO_RESUME_ANIM_MS));
     radius = baseRadius * (1.65 - 0.65 * t);
     ctx.save();
-    ctx.strokeStyle = COLORS.HERO;
+    ctx.strokeStyle = heroColor;
     ctx.globalAlpha = (1 - t) * 0.85;
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -235,10 +283,10 @@ function renderHero(
     ctx.restore();
   }
 
-  if (hero.dir) {
+  if (hero.dir && glowFactor > 0 && !reducedMotion) {
     // Directional trail behind Pulse
     for (let i = 2; i >= 1; i -= 1) {
-      ctx.fillStyle = `rgba(0, 240, 255, ${0.18 / i})`;
+      ctx.fillStyle = hexToRgba(heroColor, Math.min(0.45, (0.18 * glowFactor) / i));
       ctx.beginPath();
       ctx.arc(
         heroX - hero.dir.dx * cell * 0.28 * i,
@@ -253,26 +301,46 @@ function renderHero(
 
   const facing = hero.facingDir ?? { dx: 1, dy: 0 };
   const angle = Math.atan2(facing.dy, facing.dx);
-  const mouthHalfAngle = hero.isMoving
-    ? 0.04 + 0.58 * (0.5 + 0.5 * Math.sin(elapsedSec * 18))
-    : 0.28;
+  const mouthHalfAngle =
+    hero.isMoving && !reducedMotion
+      ? 0.04 + 0.58 * (0.5 + 0.5 * Math.sin(elapsedSec * 18))
+      : 0.28;
 
-  ctx.fillStyle = COLORS.HERO;
+  ctx.save();
+  if (glowFactor > 1) {
+    ctx.shadowColor = heroColor;
+    ctx.shadowBlur = 8;
+  }
+  ctx.fillStyle = heroColor;
   ctx.beginPath();
   ctx.moveTo(heroX, heroY);
   ctx.arc(heroX, heroY, radius, angle + mouthHalfAngle, angle + Math.PI * 2 - mouthHalfAngle);
   ctx.closePath();
   ctx.fill();
+  ctx.restore();
 }
 
-function renderGhosts(ctx, ghosts, cell, overdriveMs, slowdownMs, elapsedSec, theme, fontFamily) {
+function renderGhosts(
+  ctx,
+  ghosts,
+  cell,
+  overdriveMs,
+  slowdownMs,
+  elapsedSec,
+  theme,
+  fontFamily,
+  ghostPalette,
+  reducedMotion
+) {
   const isWarning = overdriveMs > 0 && overdriveMs <= TIMINGS.POWER_PILL_WARNING_MS;
   const flickerAlt = isWarning && Math.floor(elapsedSec * 12) % 2 === 1;
+  const vulnerableColor = ghostPalette?.vulnerable ?? COLORS.GHOST_VULNERABLE;
 
   for (const ghost of ghosts) {
     const gx = (ghost.x + 0.5) * cell;
     const gy = (ghost.y + 0.5) * cell;
     const radius = Math.max(4, cell * 0.34);
+    const ghostColor = ghostPalette?.[ghost.id] ?? ghost.color;
 
     if (ghost.mode === 'returning') {
       ctx.strokeStyle = theme.isLight ? 'rgba(15, 23, 42, 0.35)' : 'rgba(226, 232, 240, 0.35)';
@@ -300,16 +368,16 @@ function renderGhosts(ctx, ghosts, cell, overdriveMs, slowdownMs, elapsedSec, th
     }
 
     if (ghost.vulnerable) {
-      const jitterX = isWarning ? Math.sin(elapsedSec * 45 + ghost.y) * cell * 0.04 : 0;
-      ctx.strokeStyle = flickerAlt ? theme.text : COLORS.GHOST_VULNERABLE;
-      ctx.fillStyle = flickerAlt ? 'rgba(226, 232, 240, 0.25)' : 'rgba(56, 189, 248, 0.22)';
+      const jitterX = isWarning && !reducedMotion ? Math.sin(elapsedSec * 45 + ghost.y) * cell * 0.04 : 0;
+      ctx.strokeStyle = flickerAlt ? theme.text : vulnerableColor;
+      ctx.fillStyle = flickerAlt ? 'rgba(226, 232, 240, 0.25)' : hexToRgba(vulnerableColor, 0.22);
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.arc(gx + jitterX, gy, radius, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
     } else {
-      ctx.fillStyle = ghost.color;
+      ctx.fillStyle = ghostColor;
       ctx.beginPath();
       ctx.arc(gx, gy, radius, 0, Math.PI * 2);
       ctx.fill();
@@ -327,7 +395,7 @@ function renderGhosts(ctx, ghosts, cell, overdriveMs, slowdownMs, elapsedSec, th
     ctx.fill();
 
     if (slowdownMs > 0 && ghost.mode === 'active' && !ghost.vulnerable) {
-      const floatY = Math.sin(elapsedSec * 5 + ghost.x) * 1.5;
+      const floatY = reducedMotion ? 0 : Math.sin(elapsedSec * 5 + ghost.x) * 1.5;
       ctx.fillStyle = COLORS.PILL_SLOWDOWN;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'bottom';
@@ -364,14 +432,26 @@ export function createRenderer(ctx) {
     const cell = Math.min(width / state.maze.cols, height / state.maze.rows);
     const theme = state.theme;
     const fontFamily = state.fontFamily || 'ui-monospace, monospace';
+    const glowFactor = getGlowFactor(state.glowIntensity);
+    const reducedMotion = Boolean(state.reducedMotion);
 
     ctx.fillStyle = theme.bg;
     ctx.fillRect(0, 0, width, height);
 
     renderGrid(ctx, width, height, cell, state.maze.cols, state.maze.rows, theme);
-    renderMaze(ctx, state.maze, cell);
-    renderWarpPortals(ctx, state.maze, cell, state.elapsedSec);
-    renderPills(ctx, state.maze, cell, state.elapsedSec, state.specialPills, theme, fontFamily);
+    renderMaze(ctx, state.maze, cell, theme, glowFactor);
+    renderWarpPortals(ctx, state.maze, cell, state.elapsedSec, reducedMotion);
+    renderPills(
+      ctx,
+      state.maze,
+      cell,
+      state.elapsedSec,
+      state.specialPills,
+      theme,
+      fontFamily,
+      glowFactor,
+      reducedMotion
+    );
 
     if (!state.paused) {
       renderHero(
@@ -381,7 +461,10 @@ export function createRenderer(ctx) {
         state.elapsedSec,
         state.heroResumeAnimMs,
         false,
-        Boolean(state.heroHouseImmune)
+        Boolean(state.heroHouseImmune),
+        theme,
+        glowFactor,
+        reducedMotion
       );
       renderGhosts(
         ctx,
@@ -391,7 +474,9 @@ export function createRenderer(ctx) {
         state.slowdownMs,
         state.elapsedSec,
         theme,
-        fontFamily
+        fontFamily,
+        state.ghostPalette,
+        reducedMotion
       );
     }
 
