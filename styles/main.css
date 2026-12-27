@@ -879,8 +879,11 @@ body {
   border-top: 1px solid var(--border);
 }
 
+.modal-actions-left,
 .modal-actions-right {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
 }
 

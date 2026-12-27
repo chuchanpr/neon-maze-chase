@@ -68,3 +68,23 @@ export function markTutorialSeen() {
     // Ignore storage errors in restricted contexts
   }
 }
+
+export function loadSettings() {
+  try {
+    const raw = window.localStorage.getItem(STORAGE.SETTINGS_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveSettings(settings) {
+  try {
+    window.localStorage.setItem(STORAGE.SETTINGS_KEY, JSON.stringify(settings));
+    return true;
+  } catch {
+    return false;
+  }
+}

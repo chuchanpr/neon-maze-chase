@@ -51,7 +51,7 @@ Execute every phase and feature strictly in this order using an isolated **Git w
 - **Minimal Code Comments:** Keep inline comments strictly under 2 lines and free of anything obvious or already known from the code.
 - **Documentation in `docs/`:** Put all architecture notes, rationale, and implementation explanations in `docs/`, not in code comments.
 - **Revert on Regression:** If a regression is found during reviews or smoke tests, revert the commit and fix the issue cleanly rather than stacking fix-on-fix commits, keeping GitHub history clean.
-- **Persistence:** High score only, stored in a browser cookie (`nmc_high_score`) with dynamic `path`, `SameSite=Lax`, and `Secure` on HTTPS (no `domain` attribute).
+- **Persistence:** High score is stored in a browser cookie (`nmc_high_score`) with dynamic `path`, `SameSite=Lax`, and `Secure` on HTTPS (no `domain` attribute). User settings/theme (`nmc_settings`) and first-visit tutorial state (`nmc_tutorial_seen`) are stored in `window.localStorage` with `try/catch` fallbacks.
 
 ## Local Smoke Test Command
 

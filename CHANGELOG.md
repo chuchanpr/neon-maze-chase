@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-27
+
+### Added
+- **Persistent Settings (`src/storage.js`, `src/main.js`):** Saved player preferences and theme configuration in `window.localStorage` (`nmc_settings`) with schema validation/clamping on startup, while keeping high scores in `document.cookie` (`nmc_high_score`).
+- **Export / Import Settings (`index.html`, `styles/main.css`, `src/main.js`):** Added `EXPORT` and `IMPORT` JSON controls in the Settings modal footer to back up or load settings into the live preview draft.
+- **Fullscreen Toggle (`index.html`, `src/config.js`, `src/main.js`):** Added `#btn-fullscreen` to the HUD and a remappable `F` keybind (`DEFAULT_KEYBINDS.fullscreen`) synced with `fullscreenchange`.
+- **Separate SFX & Music Volume + Background Music (`src/audio.js`, `src/config.js`, `index.html`, `src/main.js`):** Split `sfxGain` and `musicGain` buses and added an optional procedural Web Audio background music loop with independent `Music` toggle and `Music Volume` slider.
+- **Quick Restart Confirmation & Gameplay Reset (`index.html`, `src/main.js`):** Added an optional `Confirm Quick Restart` setting (`#restart-confirm-modal`) and a dedicated `RESET GAMEPLAY` button (`#btn-gameplay-reset`) in `AUDIO & GAMEPLAY` that leaves appearance and controls untouched.
+- **Docs, Help & Tutorial Updates (`index.html`, `src/main.js`, `README.md`, `docs/architecture.md`, `AGENTS.md`):** Updated `#help-modal`, `#tutorial-modal`, and documentation to reflect all new convenience features and `localStorage` persistence.
+
 ## [1.8.0] - 2026-12-27
 
 ### Added

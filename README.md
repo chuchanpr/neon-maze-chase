@@ -7,9 +7,10 @@ A zero-build, retro-neon arcade maze chase game built with vanilla HTML5 Canvas 
 ## Gameplay & Controls
 
 - **Move:** `Arrow` keys or `WASD` (remappable in Settings; touch `Swipe`, on-screen `D-pad`, or `Both`; Gamepad D-pad / Left Stick)
-- **Start / Restart:** `Space` or `Enter` on Game Over (`R` to restart anytime, or Gamepad `Y`/`△`/`Btn 4`)
+- **Start / Restart:** `Space` or `Enter` on Game Over (`R` to restart anytime, optional confirmation in Settings, or Gamepad `Y`/`△`/`Btn 4`)
+- **Fullscreen:** `F` (remappable in Settings) or the Fullscreen HUD button
 - **Pause / Resume:** `P`, `Esc`, `Space`, `Enter` (to resume), click/tap the game canvas, or Gamepad `Start`/`Menu`/`Options`
-- **Settings:** `O` (`Esc` to close and retain previous game state) — 4 tabs: `APPEARANCE`, `ACCESSIBILITY`, `AUDIO & GAMEPLAY` (including `Easy` / `Normal` / `Hard` / `Custom` Difficulty Presets & Advanced Tuning), and `CONTROLS` (Keyboard Remapping, Touch Mode & Sensitivity, Gamepad Prompt Style & Vibration)
+- **Settings:** `O` (`Esc` to close and retain previous game state) — persisted in `localStorage` across visits with JSON **Export / Import**, 4 tabs: `APPEARANCE`, `ACCESSIBILITY`, `AUDIO & GAMEPLAY` (separate SFX & Music volume, `Easy` / `Normal` / `Hard` / `Custom` Difficulty Presets, Advanced Tuning, Quick Restart Confirmation, and independent `RESET GAMEPLAY`), and `CONTROLS` (Keyboard Remapping including Fullscreen, Touch Mode & Sensitivity, Gamepad Prompt Style & Vibration)
 - **Help / How to Play:** `?` or the `?` HUD button (`Esc` to close; dynamically reflects current keybinds, touch mode, and gamepad prompts; includes an optional first-visit tutorial with **Skip**)
 - **Pills:**
   - **Standard Pills** (`10` pts): Clear all pills in the maze to advance to the next level.
@@ -18,7 +19,7 @@ A zero-build, retro-neon arcade maze chase game built with vanilla HTML5 Canvas 
   - **Timed Special Pills:** **Star** (`300` pts), **`+1` Life** (up to `9` lives), and **Slowdown** (`100` pts, `0.5×` ghost speed for `8s`).
 - **HUD & Themes:** Bold HUD labels with score pop animation, `NEW RECORD` badge, level transition announcement, heart life icons, live gameplay status (`READY`, `PLAYING`, `PAUSED`, `LEVEL CLEARED`, `GAME OVER`), Web Audio sound toggle & volume slider, **Google Sans** default font, and a tabbed live-preview Theme & Accessibility Engine (custom accent & wall colors, unified ghost/pill/HUD colorblind-safe palettes, non-color vulnerable ghost cues, glow intensity, OS-aware reduced animation, HUD & UI scale `90%`–`130%`, and a 6-category WCAG contrast checker).
 - **Ghost Gang Sentinels:** `Cipher` (hunter), `Vector` (ambusher), `Glitch` (flanker), and `Proxy` (roamer).
-- **High Score Persistence:** Stored locally in a single browser cookie (`nmc_high_score`) with `SameSite=Lax` and `Secure` on HTTPS.
+- **Persistence:** High score is stored in a browser cookie (`nmc_high_score`) with `SameSite=Lax` and `Secure` on HTTPS; player preferences and theme settings are saved in `localStorage` (`nmc_settings`).
 
 ## Run Locally
 

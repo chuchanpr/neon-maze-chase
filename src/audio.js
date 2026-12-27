@@ -1,27 +1,42 @@
 import { AUDIO } from './config.js';
 
-function clampVolume(value) {
-  if (!Number.isFinite(value)) return AUDIO.DEFAULT_VOLUME;
+const MUSIC_NOTES_HZ = [220, 261.63, 329.63, 392, 329.63, 261.63, 293.66, 246.94];
+const MUSIC_STEP_MS = 220;
+
+function clampVolume(value, fallback = AUDIO.DEFAULT_VOLUME) {
+  if (!Number.isFinite(value)) return fallback;
   return Math.max(0, Math.min(1, value));
 }
 
 export function createAudioEngine({
   enabled = AUDIO.DEFAULT_ENABLED,
   volume = AUDIO.DEFAULT_VOLUME,
+  musicEnabled = AUDIO.DEFAULT_MUSIC_ENABLED,
+  musicVolume = AUDIO.DEFAULT_MUSIC_VOLUME,
 } = {}) {
   const AudioCtx = window.AudioContext || window.webkitAudioContext;
   let ctx = null;
-  let masterGain = null;
+  let sfxGain = null;
+  let musicGain = null;
   let isEnabled = Boolean(enabled);
-  let level = clampVolume(volume);
+  let level = clampVolume(volume, AUDIO.DEFAULT_VOLUME);
+  let isMusicEnabled = Boolean(musicEnabled);
+  let musicLevel = clampVolume(musicVolume, AUDIO.DEFAULT_MUSIC_VOLUME);
+  let isMusicActive = false;
+  let musicTimerId = null;
+  let musicStepIndex = 0;
 
   function ensureContext() {
     if (!AudioCtx) return null;
     if (!ctx) {
       ctx = new AudioCtx();
-      masterGain = ctx.createGain();
-      masterGain.gain.setValueAtTime(isEnabled ? level : 0, ctx.currentTime);
-      masterGain.connect(ctx.destination);
+      sfxGain = ctx.createGain();
+      sfxGain.gain.setValueAtTime(isEnabled ? level : 0, ctx.currentTime);
+      sfxGain.connect(ctx.destination);
+
+      musicGain = ctx.createGain();
+      musicGain.gain.setValueAtTime(isMusicEnabled ? musicLevel : 0, ctx.currentTime);
+      musicGain.connect(ctx.destination);
     }
     if (ctx.state === 'suspended') {
       ctx.resume().catch(() => {});
@@ -29,26 +44,17 @@ export function createAudioEngine({
     return ctx;
   }
 
-  function updateMasterGain() {
-    if (!ctx || !masterGain) return;
-    masterGain.gain.setTargetAtTime(isEnabled ? level : 0, ctx.currentTime, 0.015);
+  function updateSfxGain() {
+    if (!ctx || !sfxGain) return;
+    sfxGain.gain.setTargetAtTime(isEnabled ? level : 0, ctx.currentTime, 0.015);
   }
 
-  function setEnabled(nextEnabled) {
-    isEnabled = Boolean(nextEnabled);
-    updateMasterGain();
+  function updateMusicGain() {
+    if (!ctx || !musicGain) return;
+    musicGain.gain.setTargetAtTime(isMusicEnabled ? musicLevel : 0, ctx.currentTime, 0.03);
   }
 
-  function setVolume(nextVolume) {
-    level = clampVolume(nextVolume);
-    updateMasterGain();
-  }
-
-  function unlock() {
-    ensureContext();
-  }
-
-  function playTone(audioCtx, type, freqStart, freqEnd, offsetSec, durationSec, peakGain) {
+  function playTone(audioCtx, destination, type, freqStart, freqEnd, offsetSec, durationSec, peakGain) {
     const start = audioCtx.currentTime + offsetSec;
     const stop = start + durationSec;
     const osc = audioCtx.createOscillator();
@@ -65,31 +71,95 @@ export function createAudioEngine({
     gain.gain.exponentialRampToValueAtTime(0.0001, stop);
 
     osc.connect(gain);
-    gain.connect(masterGain);
+    gain.connect(destination);
 
     osc.start(start);
     osc.stop(stop + 0.01);
+  }
+
+  function stopMusicLoop() {
+    if (musicTimerId !== null) {
+      window.clearInterval(musicTimerId);
+      musicTimerId = null;
+    }
+  }
+
+  function tickMusicLoop() {
+    if (!isMusicActive || !isMusicEnabled || musicLevel <= 0 || !ctx || ctx.state !== 'running') {
+      return;
+    }
+    const freq = MUSIC_NOTES_HZ[musicStepIndex % MUSIC_NOTES_HZ.length];
+    musicStepIndex += 1;
+    playTone(ctx, musicGain, 'triangle', freq, freq, 0, 0.16, 0.09);
+  }
+
+  function syncMusicLoop() {
+    if (isMusicActive && isMusicEnabled && musicLevel > 0) {
+      if (musicTimerId === null && ctx) {
+        musicTimerId = window.setInterval(tickMusicLoop, MUSIC_STEP_MS);
+      }
+    } else {
+      stopMusicLoop();
+    }
+  }
+
+  function setEnabled(nextEnabled) {
+    isEnabled = Boolean(nextEnabled);
+    updateSfxGain();
+  }
+
+  function setVolume(nextVolume) {
+    level = clampVolume(nextVolume, AUDIO.DEFAULT_VOLUME);
+    updateSfxGain();
+  }
+
+  function setMusicEnabled(nextEnabled) {
+    isMusicEnabled = Boolean(nextEnabled);
+    updateMusicGain();
+    syncMusicLoop();
+  }
+
+  function setMusicVolume(nextVolume) {
+    musicLevel = clampVolume(nextVolume, AUDIO.DEFAULT_MUSIC_VOLUME);
+    updateMusicGain();
+    syncMusicLoop();
+  }
+
+  function setMusicPlaying(shouldPlay) {
+    isMusicActive = Boolean(shouldPlay);
+    if (isMusicActive && isMusicEnabled && musicLevel > 0) {
+      ensureContext();
+    }
+    syncMusicLoop();
+  }
+
+  function unlock() {
+    ensureContext();
+    syncMusicLoop();
   }
 
   function playStandardPill() {
     if (!isEnabled || level <= 0) return;
     const audioCtx = ensureContext();
     if (!audioCtx) return;
-    playTone(audioCtx, 'triangle', 680, 920, 0, 0.055, 0.18);
+    playTone(audioCtx, sfxGain, 'triangle', 680, 920, 0, 0.055, 0.18);
   }
 
   function playSpecialPill() {
     if (!isEnabled || level <= 0) return;
     const audioCtx = ensureContext();
     if (!audioCtx) return;
-    playTone(audioCtx, 'sine', 520, 560, 0, 0.08, 0.22);
-    playTone(audioCtx, 'sine', 700, 760, 0.055, 0.085, 0.22);
-    playTone(audioCtx, 'triangle', 940, 1080, 0.11, 0.11, 0.24);
+    playTone(audioCtx, sfxGain, 'sine', 520, 560, 0, 0.08, 0.22);
+    playTone(audioCtx, sfxGain, 'sine', 700, 760, 0.055, 0.085, 0.22);
+    playTone(audioCtx, sfxGain, 'triangle', 940, 1080, 0.11, 0.11, 0.24);
   }
 
   return {
     setEnabled,
     setVolume,
+    setMusicEnabled,
+    setMusicVolume,
+    setMusicPlaying,
     unlock,
     playStandardPill,
     playSpecialPill,
