@@ -1,4 +1,5 @@
 import { COLORS, GLOW_LEVELS } from './config.js';
+import { drawGhostShape } from './renderer.js';
 import { hexToRgba, resolveWallTheme } from './theme.js';
 
 const PREVIEW_GRID = Object.freeze([
@@ -30,7 +31,7 @@ const POWER_PILLS = Object.freeze([
 export function renderThemePreview(
   canvas,
   theme,
-  { glowIntensity = 'medium', ghostPalette = null, level = 1 } = {}
+  { glowIntensity = 'medium', ghostPalette = null, ghostStyle = 'classic', level = 1 } = {}
 ) {
   if (!canvas || !theme) return;
   const ctx = canvas.getContext('2d');
@@ -150,14 +151,12 @@ export function renderThemePreview(
   const ghostX = offsetX + 3.5 * cell;
   const ghostY = offsetY + 2.5 * cell;
   const ghostR = Math.max(4, cell * 0.34);
-  ctx.fillStyle = ghostPalette?.cipher ?? COLORS.GHOST_CIPHER;
-  ctx.beginPath();
-  ctx.arc(ghostX, ghostY, ghostR, 0, Math.PI * 2);
-  ctx.fill();
+  const cipherColor = ghostPalette?.cipher ?? COLORS.GHOST_CIPHER;
+  drawGhostShape(ctx, ghostX, ghostY, ghostR, cipherColor, ghostStyle);
 
   const eyeSpread = ghostR * 0.32;
   const eyeR = Math.max(1.5, ghostR * 0.16);
-  ctx.fillStyle = theme.bg;
+  ctx.fillStyle = ghostStyle === 'neon-ring' ? cipherColor : theme.bg;
   ctx.beginPath();
   ctx.arc(ghostX - eyeSpread, ghostY - ghostR * 0.1, eyeR, 0, Math.PI * 2);
   ctx.arc(ghostX + eyeSpread, ghostY - ghostR * 0.1, eyeR, 0, Math.PI * 2);

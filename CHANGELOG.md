@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-27
+
+### Added
+- **Accessibility Presets (`src/config.js`, `index.html`, `src/main.js`):** Added `#pref-accessibility-preset` (`Standard`, `High Contrast`, `Colorblind-Safe`, `Low Motion`, and auto-detected `Custom`) coordinating palette, glow, animation mode, UI scale, and pill visibility with live descriptions and full Draft/Apply/Cancel/Reset/Export/Import support.
+- **Game Statistics (`src/config.js`, `src/storage.js`, `index.html`, `styles/main.css`, `src/main.js`):** Added `#btn-stats` HUD button and `#stats-modal` displaying **Lifetime** (`Games Played`, `High Score`, `Best Level`, `Ghosts Caught`, `Pills Collected`, `Levels Cleared`) and **Current Run** statistics persisted in `localStorage` (`nmc_stats`) with corruption fallback and `RESET STATS`.
+- **Control-Layout Options (`src/config.js`, `index.html`, `styles/main.css`, `src/main.js`):** Added `D-PAD POSITION` (`Center`, `Left`, `Right`) and `D-PAD SIZE` (`Compact`, `Standard`, `Large`) in the `CONTROLS` tab for mobile/touch comfort while preserving existing keybinds, swipe sensitivity, and gamepad support.
+- **Ghost Styles (`src/config.js`, `src/renderer.js`, `src/theme-preview.js`, `index.html`, `src/main.js`):** Added `GHOST STYLE` (`Classic`, `Retro Scalloped`, `Neon Ring`) in the `APPEARANCE` tab, sharing `drawGhostShape()` between the live game and Settings preview while preserving all colorblind palettes, non-color vulnerable cues, and gameplay behavior.
+
 ## [1.10.0] - 2026-12-27
 
 ### Added

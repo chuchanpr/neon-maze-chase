@@ -325,6 +325,46 @@ function renderHero(
   ctx.restore();
 }
 
+export function drawGhostShape(ctx, gx, gy, radius, ghostColor, style = 'classic') {
+  if (style === 'scalloped') {
+    const topY = gy - radius * 0.08;
+    const bottomY = gy + radius * 0.92;
+    const leftX = gx - radius;
+    const rightX = gx + radius;
+    const waveWidth = (radius * 2) / 3;
+    ctx.fillStyle = ghostColor;
+    ctx.beginPath();
+    ctx.arc(gx, topY, radius, Math.PI, 0, false);
+    ctx.lineTo(rightX, bottomY);
+    for (let i = 0; i < 3; i += 1) {
+      const xStart = rightX - i * waveWidth;
+      const xMid = xStart - waveWidth * 0.5;
+      const xEnd = xStart - waveWidth;
+      ctx.quadraticCurveTo(xMid, bottomY - radius * 0.34, xEnd, bottomY);
+    }
+    ctx.lineTo(leftX, topY);
+    ctx.closePath();
+    ctx.fill();
+    return;
+  }
+
+  if (style === 'neon-ring') {
+    ctx.fillStyle = hexToRgba(ghostColor, 0.2);
+    ctx.strokeStyle = ghostColor;
+    ctx.lineWidth = Math.max(1.75, radius * 0.24);
+    ctx.beginPath();
+    ctx.arc(gx, gy, radius * 0.9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    return;
+  }
+
+  ctx.fillStyle = ghostColor;
+  ctx.beginPath();
+  ctx.arc(gx, gy, radius, 0, Math.PI * 2);
+  ctx.fill();
+}
+
 function renderGhosts(
   ctx,
   ghosts,
@@ -335,7 +375,8 @@ function renderGhosts(
   theme,
   fontFamily,
   ghostPalette,
-  reducedMotion
+  reducedMotion,
+  ghostStyle = 'classic'
 ) {
   const isWarning = overdriveMs > 0 && overdriveMs <= TIMINGS.POWER_PILL_WARNING_MS;
   const flickerAlt = !reducedMotion && isWarning && Math.floor(elapsedSec * 12) % 2 === 1;
@@ -399,10 +440,7 @@ function renderGhosts(
       ctx.lineTo(gx + jitterX + mouthW, mouthY);
       ctx.stroke();
     } else {
-      ctx.fillStyle = ghostColor;
-      ctx.beginPath();
-      ctx.arc(gx, gy, radius, 0, Math.PI * 2);
-      ctx.fill();
+      drawGhostShape(ctx, gx, gy, radius, ghostColor, ghostStyle);
     }
 
     const eyeOffsetX = ghost.dir ? ghost.dir.dx * radius * 0.25 : 0;
@@ -410,7 +448,9 @@ function renderGhosts(
     const eyeSpread = radius * 0.32;
     const eyeRadius = Math.max(1.5, radius * 0.16);
 
-    ctx.fillStyle = ghost.vulnerable ? (flickerAlt ? theme.text : vulnerableColor) : theme.bg;
+    ctx.fillStyle = ghost.vulnerable
+      ? (flickerAlt ? theme.text : vulnerableColor)
+      : (ghostStyle === 'neon-ring' ? ghostColor : theme.bg);
     ctx.beginPath();
     ctx.arc(gx - eyeSpread + eyeOffsetX, gy - radius * 0.1 + eyeOffsetY, eyeRadius, 0, Math.PI * 2);
     ctx.arc(gx + eyeSpread + eyeOffsetX, gy - radius * 0.1 + eyeOffsetY, eyeRadius, 0, Math.PI * 2);
@@ -554,7 +594,8 @@ export function createRenderer(ctx) {
         theme,
         fontFamily,
         state.ghostPalette,
-        reducedMotion
+        reducedMotion,
+        state.ghostStyle
       );
     }
 
