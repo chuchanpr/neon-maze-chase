@@ -899,10 +899,48 @@ body {
   min-width: 0;
 }
 
+.modal-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.prefs-unsaved-badge {
+  padding: 3px 8px;
+  border: 1px solid var(--hud-yellow);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--hud-yellow) 14%, transparent);
+  color: var(--hud-yellow);
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+.prefs-unsaved-badge[hidden] {
+  display: none;
+}
+
+.pref-desc {
+  font-size: 0.68rem;
+  line-height: 1.35;
+  color: var(--muted);
+  opacity: 0.9;
+}
+
+.btn-primary[data-dirty="true"] {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--cyan) 35%, transparent);
+}
+
 .prefs-status {
   min-height: 1.1em;
   font-size: 0.75rem;
   color: #4ade80;
+}
+
+.prefs-status[data-tone="error"] {
+  color: var(--hud-red);
 }
 
 .modal-actions {
@@ -1181,17 +1219,18 @@ body {
 
 .touch-dpad {
   display: grid;
-  grid-template-columns: repeat(3, 46px);
-  grid-template-rows: repeat(2, 42px);
-  gap: 6px;
+  grid-template-columns: repeat(3, 50px);
+  grid-template-rows: repeat(2, 48px);
+  gap: 8px;
   justify-content: center;
   align-items: center;
   touch-action: manipulation;
+  user-select: none;
 }
 
 .dpad-btn {
-  width: 46px;
-  height: 42px;
+  width: 50px;
+  height: 48px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1200,10 +1239,12 @@ body {
   border: 1px solid var(--border);
   border-radius: 6px;
   font: inherit;
-  font-size: 1rem;
+  font-size: 1.05rem;
   font-weight: 700;
   cursor: pointer;
   touch-action: manipulation;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .dpad-btn:active {
@@ -1233,22 +1274,38 @@ body {
 
 @media (pointer: coarse) and (height <= 500px), (width <= 900px) and (height <= 460px) {
   .game-shell {
+    height: 100dvh;
+    width: 100%;
+    justify-content: flex-start;
     gap: 4px;
+    padding: 4px 8px;
   }
 
   .hud {
+    width: 100%;
     padding: 5px 8px;
   }
 
+  .status-strip {
+    width: 100%;
+  }
+
+  .stage {
+    width: 100%;
+    flex: 1 1 0;
+    min-height: 0;
+    aspect-ratio: auto;
+  }
+
   .touch-dpad {
-    grid-template-columns: repeat(3, 40px);
-    grid-template-rows: repeat(2, 34px);
-    gap: 4px;
+    grid-template-columns: repeat(3, 46px);
+    grid-template-rows: repeat(2, 44px);
+    gap: 6px;
   }
 
   .dpad-btn {
-    width: 40px;
-    height: 34px;
-    font-size: 0.88rem;
+    width: 46px;
+    height: 44px;
+    font-size: 0.94rem;
   }
 }

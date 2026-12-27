@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-12-27
+
+### Added
+- **Unsaved-Settings Indicator (`index.html`, `styles/main.css`, `src/main.js`):** Added `#prefs-unsaved-badge` (`UNSAVED CHANGES`) and `data-dirty` highlight on `#btn-prefs-apply` comparing live draft values against applied settings across all tabs, resets, imports, cancel, and apply.
+- **Advanced-Setting Descriptions (`index.html`, `styles/main.css`):** Added concise `.pref-desc` explanations for Glow Intensity, Animation, Ghost Speed, Ghost Aggression, Pill Visibility, Game Speed, Immunity Pill (Affects House), Hero Immunity in Ghost House, Randomize Immunity Pills, and Swipe Sensitivity.
+- **Settings Schema v2 Migration (`src/config.js`, `src/storage.js`, `src/main.js`):** Added `STORAGE.SETTINGS_SCHEMA_VERSION = 2` with explicit migration from legacy flat (`v0`) and `v1` payloads (including legacy `uiScale` `1.1`/`1.25` mapping), strict validation rejecting arbitrary non-settings JSON, and clear user feedback for unsupported future versions or `localStorage` write failures.
+- **Gamepad Reconnection & Lifecycle Cleanup (`src/input.js`, `src/audio.js`, `src/main.js`):** Added `gamepadconnected`/`gamepaddisconnected` listeners with `activeGamepadIndex` tracking, `try/catch` around `navigator.getGamepads()`, `audio.destroy()`, and centralized `cleanup()` teardown for animation frames, timers, `ResizeObserver`, and global listeners.
+- **Offscreen Maze Layer Caching (`src/renderer.js`):** Cached the static background, grid, and maze walls (including `high` glow `shadowBlur`) to an offscreen canvas invalidated only on maze/size/theme/glow changes, and hoisted per-frame `hexToRgba()` allocations out of pill loops.
+
+### Improved
+- **Tab Visibility & Audio Recovery (`src/main.js`, `src/audio.js`):** Added `pagehide` handling and immediate `PAUSED` render on backgrounding, `ctx.state === 'closed'` recreation, `statechange` gain/music resync, and `ctx.state === 'running'` guards in `playStandardPill()`/`playSpecialPill()` to prevent queued tone bursts on resume.
+- **Mobile D-Pad Touch Targets (`styles/main.css`):** Increased portrait D-pad buttons to `50×48px` (`8px` gap) and short-landscape buttons to `46×44px` (`6px` gap) with `user-select: none` and tap-highlight suppression.
+
 ## [1.9.1] - 2026-12-27
 
 ### Fixed

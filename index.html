@@ -139,13 +139,16 @@
 
   <div class="modal-backdrop" id="prefs-modal" role="dialog" aria-modal="true" aria-labelledby="prefs-title" hidden>
     <div class="modal-panel modal-panel-prefs">
-      <h2 class="modal-title" id="prefs-title">
-        <svg class="modal-title-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <circle cx="12" cy="12" r="3"></circle>
-          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-        </svg>
-        <span>SETTINGS</span>
-      </h2>
+      <div class="modal-title-row">
+        <h2 class="modal-title" id="prefs-title">
+          <svg class="modal-title-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+          <span>SETTINGS</span>
+        </h2>
+        <span class="prefs-unsaved-badge" id="prefs-unsaved-badge" hidden>UNSAVED CHANGES</span>
+      </div>
 
       <div class="prefs-tabs" role="tablist" aria-label="Settings sections">
         <button type="button" class="prefs-tab" id="tab-appearance" role="tab" aria-selected="true" aria-controls="panel-appearance">APPEARANCE</button>
@@ -341,6 +344,7 @@
             <div class="pref-row">
               <div class="pref-label-wrap">
                 <label class="pref-label" for="pref-glow-intensity">GLOW INTENSITY</label>
+                <span class="pref-desc">Adjusts neon bloom on walls, hero, and power pills; lowering improves mobile frame rate.</span>
                 <span class="pref-default">Default: Medium</span>
               </div>
               <select class="pref-select" id="pref-glow-intensity">
@@ -354,6 +358,7 @@
             <div class="pref-row">
               <div class="pref-label-wrap">
                 <label class="pref-label" for="pref-animation-mode">ANIMATION</label>
+                <span class="pref-desc">Reduced mode disables pulsing, flickering, and motion trails; System follows your OS preference.</span>
                 <span class="pref-default">Default: System (Auto)</span>
               </div>
               <select class="pref-select" id="pref-animation-mode">
@@ -483,6 +488,7 @@
                 <div class="pref-row">
                   <div class="pref-label-wrap">
                     <label class="pref-label" for="pref-ghost-speed">GHOST SPEED</label>
+                    <span class="pref-desc">Multiplier applied to Ghost Gang movement speed.</span>
                     <span class="pref-default">Default: 100%</span>
                   </div>
                   <select class="pref-select" id="pref-ghost-speed">
@@ -495,6 +501,7 @@
                 <div class="pref-row">
                   <div class="pref-label-wrap">
                     <label class="pref-label" for="pref-ghost-aggression">GHOST AGGRESSION</label>
+                    <span class="pref-desc">Controls how often ghosts actively chase Pulse versus roaming at intersections.</span>
                     <span class="pref-default">Default: Normal</span>
                   </div>
                   <select class="pref-select" id="pref-ghost-aggression">
@@ -507,6 +514,7 @@
                 <div class="pref-row">
                   <div class="pref-label-wrap">
                     <label class="pref-label" for="pref-pill-visibility">PILL VISIBILITY</label>
+                    <span class="pref-desc">Enhanced mode enlarges pills and adds contrast rings for easier spotting.</span>
                     <span class="pref-default">Default: Normal</span>
                   </div>
                   <select class="pref-select" id="pref-pill-visibility">
@@ -518,6 +526,7 @@
                 <div class="pref-row">
                   <div class="pref-label-wrap">
                     <label class="pref-label" for="pref-game-speed">GAME SPEED</label>
+                    <span class="pref-desc">Scales overall simulation speed for both Pulse and ghosts.</span>
                     <span class="pref-default">Default: 100%</span>
                   </div>
                   <select class="pref-select" id="pref-game-speed">
@@ -611,6 +620,7 @@
                   <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
                 </svg>
                 <label class="pref-label" for="pref-immunity-pill">IMMUNITY PILL (AFFECTS HOUSE)</label>
+                <span class="pref-desc">Power pills also turn ghosts waiting inside the central Ghost House vulnerable.</span>
                 <span class="pref-default">Default: ON</span>
               </div>
               <button type="button" class="pref-toggle" id="pref-immunity-pill" role="switch" aria-checked="true">ON</button>
@@ -623,6 +633,7 @@
                   <path d="M9 12l2 2 4-4"></path>
                 </svg>
                 <label class="pref-label" for="pref-hero-house-immunity">HERO IMMUNITY IN GHOST HOUSE</label>
+                <span class="pref-desc">Protects Pulse from non-vulnerable ghosts while inside the central Ghost House.</span>
                 <span class="pref-default">Default: OFF</span>
               </div>
               <button type="button" class="pref-toggle" id="pref-hero-house-immunity" role="switch" aria-checked="false">OFF</button>
@@ -638,6 +649,7 @@
                   <line x1="4" y1="4" x2="9" y2="9"></line>
                 </svg>
                 <label class="pref-label" for="pref-randomize-pills">RANDOMIZE IMMUNITY PILLS</label>
+                <span class="pref-desc">Places power pills in random quadrant corridors instead of fixed outer corners.</span>
                 <span class="pref-default">Default: OFF</span>
               </div>
               <button type="button" class="pref-toggle" id="pref-randomize-pills" role="switch" aria-checked="false">OFF</button>
@@ -737,6 +749,7 @@
             <div class="pref-row">
               <div class="pref-label-wrap">
                 <label class="pref-label" for="pref-swipe-sensitivity">SWIPE SENSITIVITY</label>
+                <span class="pref-desc">Higher sensitivity triggers turns with shorter finger swipes.</span>
                 <span class="pref-default">Default: Normal</span>
               </div>
               <select class="pref-select" id="pref-swipe-sensitivity">

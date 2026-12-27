@@ -132,6 +132,10 @@ function renderPills(
   const starColor = palette?.pillStar ?? COLORS.PILL_STAR;
   const lifeColor = palette?.pillLife ?? COLORS.PILL_LIFE;
   const slowdownColor = palette?.pillSlowdown ?? COLORS.PILL_SLOWDOWN;
+  const enhancedStdStroke = enhancedPills ? hexToRgba(theme.text, 0.35) : null;
+  const powerRingStroke = glowFactor > 0 ? hexToRgba(accent, Math.min(0.8, 0.45 * glowFactor)) : null;
+  const lifeFill = hexToRgba(lifeColor, 0.2);
+  const slowdownFill = hexToRgba(slowdownColor, 0.2);
 
   for (let y = 0; y < maze.rows; y += 1) {
     for (let x = 0; x < maze.cols; x += 1) {
@@ -149,15 +153,15 @@ function renderPills(
         ctx.beginPath();
         ctx.arc(cx, cy, stdRadius, 0, Math.PI * 2);
         ctx.fill();
-        if (enhancedPills) {
-          ctx.strokeStyle = hexToRgba(theme.text, 0.35);
+        if (enhancedStdStroke) {
+          ctx.strokeStyle = enhancedStdStroke;
           ctx.lineWidth = 1;
           ctx.stroke();
         }
       } else if (pill === PILL.POWER) {
         const radius = Math.max(4, cell * 0.24 * pulse * pillScale);
-        if (glowFactor > 0) {
-          ctx.strokeStyle = hexToRgba(accent, Math.min(0.8, 0.45 * glowFactor));
+        if (powerRingStroke) {
+          ctx.strokeStyle = powerRingStroke;
           ctx.lineWidth = 1.5;
           ctx.beginPath();
           ctx.arc(cx, cy, radius + 2.5, 0, Math.PI * 2);
@@ -193,7 +197,7 @@ function renderPills(
       } else if (pill === PILL.LIFE) {
         if (isSpecialExpiring(specialPills?.lifeRemainingMs ?? 0, elapsedSec, reducedMotion)) continue;
         const r = Math.max(6, cell * 0.34 * pulse * pillScale);
-        ctx.fillStyle = hexToRgba(lifeColor, 0.2);
+        ctx.fillStyle = lifeFill;
         ctx.strokeStyle = lifeColor;
         ctx.lineWidth = 1.75;
         ctx.beginPath();
@@ -209,7 +213,7 @@ function renderPills(
       } else if (pill === PILL.SLOWDOWN) {
         if (isSpecialExpiring(specialPills?.slowdownRemainingMs ?? 0, elapsedSec, reducedMotion)) continue;
         const r = Math.max(6, cell * 0.34 * pulse * pillScale);
-        ctx.fillStyle = hexToRgba(slowdownColor, 0.2);
+        ctx.fillStyle = slowdownFill;
         ctx.strokeStyle = slowdownColor;
         ctx.lineWidth = 1.75;
         ctx.beginPath();
@@ -443,6 +447,56 @@ function renderOverlay(ctx, width, height, title, color, subtitle, theme, fontFa
 }
 
 export function createRenderer(ctx) {
+  let staticCanvas = null;
+  let staticCtx = null;
+  let cacheKey = '';
+  let cachedMaze = null;
+
+  function ensureStaticLayer(state, width, height, cell, theme, glowFactor) {
+    const canvasW = ctx.canvas?.width || width;
+    const canvasH = ctx.canvas?.height || height;
+    const nextKey = [
+      width,
+      height,
+      canvasW,
+      canvasH,
+      state.maze.level,
+      state.maze.cols,
+      state.maze.rows,
+      theme.bg,
+      theme.gridLine,
+      theme.wallColorMode,
+      theme.wallStroke || '',
+      glowFactor,
+    ].join('|');
+
+    if (staticCanvas && cachedMaze === state.maze && cacheKey === nextKey) {
+      return staticCanvas;
+    }
+
+    if (!staticCanvas && typeof document !== 'undefined') {
+      staticCanvas = document.createElement('canvas');
+      staticCtx = staticCanvas.getContext('2d');
+    }
+    if (!staticCanvas || !staticCtx) return null;
+
+    if (staticCanvas.width !== canvasW || staticCanvas.height !== canvasH) {
+      staticCanvas.width = canvasW;
+      staticCanvas.height = canvasH;
+    }
+
+    const dpr = width > 0 ? canvasW / width : 1;
+    staticCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    staticCtx.fillStyle = theme.bg;
+    staticCtx.fillRect(0, 0, width, height);
+    renderGrid(staticCtx, width, height, cell, state.maze.cols, state.maze.rows, theme);
+    renderMaze(staticCtx, state.maze, cell, theme, glowFactor);
+
+    cachedMaze = state.maze;
+    cacheKey = nextKey;
+    return staticCanvas;
+  }
+
   function render(state) {
     if (!ctx) return;
     const width = state.boardWidth ?? state.boardPx;
@@ -453,11 +507,15 @@ export function createRenderer(ctx) {
     const glowFactor = getGlowFactor(state.glowIntensity);
     const reducedMotion = Boolean(state.reducedMotion);
 
-    ctx.fillStyle = theme.bg;
-    ctx.fillRect(0, 0, width, height);
-
-    renderGrid(ctx, width, height, cell, state.maze.cols, state.maze.rows, theme);
-    renderMaze(ctx, state.maze, cell, theme, glowFactor);
+    const cachedLayer = ensureStaticLayer(state, width, height, cell, theme, glowFactor);
+    if (cachedLayer) {
+      ctx.drawImage(cachedLayer, 0, 0, width, height);
+    } else {
+      ctx.fillStyle = theme.bg;
+      ctx.fillRect(0, 0, width, height);
+      renderGrid(ctx, width, height, cell, state.maze.cols, state.maze.rows, theme);
+      renderMaze(ctx, state.maze, cell, theme, glowFactor);
+    }
     renderWarpPortals(ctx, state.maze, cell, state.elapsedSec, reducedMotion);
     renderPills(
       ctx,
