@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-27
+
+### Added
+- **Difficulty Presets & Advanced Gameplay Tuning (`index.html`, `src/config.js`, `src/main.js`, `src/entities/ghost.js`, `src/renderer.js`):** Added `Easy`, `Normal (100%)`, `Hard`, and `Custom` difficulty presets alongside collapsible Advanced Gameplay Tuning (`Ghost Speed` 75%/100%/125%, `Ghost Aggression` Low/Normal/High, `Pill Visibility` Normal/Enhanced, `Game Speed` 75%/100%/125%, `Starting Level` 1/2/3/5, and `Extra Lives` Enabled/Disabled).
+- **Controls Settings Tab (`index.html`, `styles/main.css`, `src/input.js`, `src/main.js`):** Added a 4th `CONTROLS` tab supporting interactive Keyboard Remapping (movement + Pause/Restart/Settings/Help), Touch Control Mode (`Swipe`, `D-pad`, `Both`) with an on-screen `#touch-dpad`, Swipe Sensitivity (`Low`, `Normal`, `High`), Gamepad Support (`Generic`, `Xbox`, `PlayStation`) with D-pad/analog-stick polling, and Gamepad Vibration (`On`/`Off`).
+- **Dynamic Help, Tutorial & Documentation (`index.html`, `src/main.js`, `README.md`, `docs/architecture.md`):** Updated `#help-modal` and `#tutorial-modal` to reflect active keybindings, touch mode, and gamepad button labels.
+
 ## [1.7.0] - 2026-12-27
 
 ### Added

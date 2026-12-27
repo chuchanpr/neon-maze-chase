@@ -6,11 +6,11 @@ A zero-build, retro-neon arcade maze chase game built with vanilla HTML5 Canvas 
 
 ## Gameplay & Controls
 
-- **Move:** `Arrow` keys or `WASD` (touch swipe supported on mobile)
-- **Start / Restart:** `Space` or `Enter` on Game Over (`R` to restart anytime)
-- **Pause / Resume:** `P`, `Esc`, `Space`, `Enter` (to resume), or click/tap the game canvas
-- **Settings:** `O` (`Esc` to close and retain previous game state)
-- **Help / How to Play:** `?` or the `?` HUD button (`Esc` to close; includes an optional first-visit tutorial with **Skip**)
+- **Move:** `Arrow` keys or `WASD` (remappable in Settings; touch `Swipe`, on-screen `D-pad`, or `Both`; Gamepad D-pad / Left Stick)
+- **Start / Restart:** `Space` or `Enter` on Game Over (`R` to restart anytime, or Gamepad `Y`/`△`/`Btn 4`)
+- **Pause / Resume:** `P`, `Esc`, `Space`, `Enter` (to resume), click/tap the game canvas, or Gamepad `Start`/`Menu`/`Options`
+- **Settings:** `O` (`Esc` to close and retain previous game state) — 4 tabs: `APPEARANCE`, `ACCESSIBILITY`, `AUDIO & GAMEPLAY` (including `Easy` / `Normal` / `Hard` / `Custom` Difficulty Presets & Advanced Tuning), and `CONTROLS` (Keyboard Remapping, Touch Mode & Sensitivity, Gamepad Prompt Style & Vibration)
+- **Help / How to Play:** `?` or the `?` HUD button (`Esc` to close; dynamically reflects current keybinds, touch mode, and gamepad prompts; includes an optional first-visit tutorial with **Skip**)
 - **Pills:**
   - **Standard Pills** (`10` pts): Clear all pills in the maze to advance to the next level.
   - **Immunity / Power Pills** (`50` pts): Trigger **Overdrive** mode (with live countdown), turning the Ghost Gang vulnerable (`200` / `400` / `800` / `1600` combo points). Base `4` pills scale up by `+1` per `25%` increase in vertical maze rows above Classic `21` rows.

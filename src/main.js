@@ -2,11 +2,15 @@ import { createAudioEngine } from './audio.js';
 import {
   AUDIO,
   COLORS,
+  DEFAULT_KEYBINDS,
+  DIFFICULTY_PRESETS,
   FONT_PRESETS,
+  GAMEPAD_BUTTON_LABELS,
   GHOST_PALETTES,
   GLOW_LEVELS,
   GRID,
   SCORING,
+  STARTING_LEVELS,
   TIMINGS,
   UI_SCALES,
 } from './config.js';
@@ -61,6 +65,12 @@ const helpUi = {
   modal: document.getElementById('help-modal'),
   closeBtn: document.getElementById('btn-help-close'),
   replayBtn: document.getElementById('btn-help-tutorial'),
+  keyMove: document.getElementById('help-key-move'),
+  keyPause: document.getElementById('help-key-pause'),
+  keyRestart: document.getElementById('help-key-restart'),
+  keySettings: document.getElementById('help-key-settings'),
+  keyHelp: document.getElementById('help-key-help'),
+  touchGamepad: document.getElementById('help-touch-gamepad'),
 };
 
 const tutorialUi = {
@@ -69,7 +79,12 @@ const tutorialUi = {
   steps: Array.from(document.querySelectorAll('[data-tutorial-step]')),
   skipBtn: document.getElementById('btn-tutorial-skip'),
   nextBtn: document.getElementById('btn-tutorial-next'),
+  controlsText: document.getElementById('tutorial-controls-text'),
+  settingsText: document.getElementById('tutorial-settings-text'),
 };
+
+const touchDpadEl = document.getElementById('touch-dpad');
+const touchDpadButtons = Array.from(document.querySelectorAll('[data-dpad-dir]'));
 
 const prefsUi = {
   openBtn: document.getElementById('btn-prefs'),
@@ -112,6 +127,20 @@ const prefsUi = {
   resetBtn: document.getElementById('btn-prefs-reset'),
   cancelBtn: document.getElementById('btn-prefs-cancel'),
   applyBtn: document.getElementById('btn-prefs-apply'),
+  difficultySelect: document.getElementById('pref-difficulty'),
+  ghostSpeedSelect: document.getElementById('pref-ghost-speed'),
+  ghostAggressionSelect: document.getElementById('pref-ghost-aggression'),
+  pillVisibilitySelect: document.getElementById('pref-pill-visibility'),
+  gameSpeedSelect: document.getElementById('pref-game-speed'),
+  startingLevelSelect: document.getElementById('pref-starting-level'),
+  extraLivesToggle: document.getElementById('pref-extra-lives'),
+  keybindButtons: Array.from(document.querySelectorAll('[data-key-action]')),
+  keysResetBtn: document.getElementById('btn-keys-reset'),
+  touchModeSelect: document.getElementById('pref-touch-mode'),
+  swipeSensitivitySelect: document.getElementById('pref-swipe-sensitivity'),
+  gamepadStyleSelect: document.getElementById('pref-gamepad-style'),
+  gamepadVibrationToggle: document.getElementById('pref-gamepad-vibration'),
+  gamepadStatus: document.getElementById('gamepad-status'),
 };
 
 const DEFAULT_PREFS = Object.freeze({
@@ -128,11 +157,23 @@ const DEFAULT_PREFS = Object.freeze({
   glowIntensity: 'medium',
   animationMode: 'system',
   uiScale: 1,
+  difficulty: 'normal',
+  ghostSpeed: 1,
+  ghostAggression: 'normal',
+  pillVisibility: 'normal',
+  gameSpeed: 1,
+  startingLevel: 1,
+  extraLives: true,
+  keybinds: Object.freeze({ ...DEFAULT_KEYBINDS }),
+  touchMode: 'swipe',
+  swipeSensitivity: 'normal',
+  gamepadStyle: 'generic',
+  gamepadVibration: true,
 });
 
 const prefersReducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-const prefs = { ...DEFAULT_PREFS };
+const prefs = { ...DEFAULT_PREFS, keybinds: { ...DEFAULT_KEYBINDS } };
 
 const audio = createAudioEngine({
   enabled: prefs.soundEnabled,
@@ -245,6 +286,7 @@ const state = {
   ghostPalette: GHOST_PALETTES.classic,
   glowIntensity: 'medium',
   reducedMotion: false,
+  pillVisibility: 'normal',
   theme: null,
   input: null,
 };
@@ -588,7 +630,7 @@ function restartGame() {
   lastRenderedScore = 0;
   state.newRecordThisRun = false;
   state.levelAnnounceMs = 0;
-  state.level = 1;
+  state.level = prefs.startingLevel;
   state.lives = prefs.startingLives;
   state.paused = prefs.pauseAtLevelStart;
   state.awaitingLevelStart = prefs.pauseAtLevelStart;
@@ -596,9 +638,9 @@ function restartGame() {
   state.gameOver = false;
   state.levelClearMs = 0;
   state.levelClearBonusLife = false;
-  state.overdriveMaxMs = getOverdriveDurationMs(1);
+  state.overdriveMaxMs = getOverdriveDurationMs(state.level);
   state.slowdownMs = 0;
-  state.maze = createMaze(1, undefined, getMazeOptions());
+  state.maze = createMaze(state.level, undefined, getMazeOptions());
   syncCanvasSize();
   state.input?.clearBuffer();
   resetSpecialPillsForLevel();
@@ -628,6 +670,7 @@ function handleGhostCollisions() {
       const idx = Math.min(state.ghostComboIndex, SCORING.GHOST_COMBO.length - 1);
       addScore(SCORING.GHOST_COMBO[idx]);
       state.ghostComboIndex += 1;
+      state.input?.rumble(100, 0.35, 0.2);
       if (ghost.mode === 'active') {
         ghost.sendHome();
       } else {
@@ -637,6 +680,7 @@ function handleGhostCollisions() {
       continue;
     } else {
       state.lives = Math.max(0, state.lives - 1);
+      state.input?.rumble(240, 0.7, 0.65);
       if (state.lives === 0) {
         state.gameOver = true;
       }
@@ -667,7 +711,13 @@ function updateSpecialPills(dtMs) {
     }
   }
 
-  if (lifePill.active) {
+  if (!prefs.extraLives) {
+    if (lifePill.active) {
+      state.maze.clearPillAt(lifePill.x, lifePill.y, PILL.LIFE);
+      lifePill.active = false;
+      lifePill.remainingMs = 0;
+    }
+  } else if (lifePill.active) {
     lifePill.remainingMs = Math.max(0, lifePill.remainingMs - dtMs);
     if (lifePill.remainingMs === 0) {
       state.maze.clearPillAt(lifePill.x, lifePill.y, PILL.LIFE);
@@ -718,7 +768,8 @@ function updateSpecialPills(dtMs) {
 function update(dt) {
   if (state.paused || state.gameOver) return;
 
-  const dtMs = dt * 1000;
+  const simDt = dt * prefs.gameSpeed;
+  const dtMs = simDt * 1000;
   if (state.heroResumeAnimMs > 0) {
     state.heroResumeAnimMs = Math.max(0, state.heroResumeAnimMs - dtMs);
   }
@@ -747,7 +798,7 @@ function update(dt) {
   updateSpecialPills(dtMs);
 
   const bufferedDir = state.input?.getBufferedDirection() ?? null;
-  const result = state.hero.update(dt, state.maze, bufferedDir);
+  const result = state.hero.update(simDt, state.maze, bufferedDir);
 
   if (result.consumedBuffer) {
     state.input?.clearBuffer();
@@ -797,6 +848,7 @@ function update(dt) {
       state.ghostComboIndex = 0;
     }
     state.overdriveMaxMs = state.overdriveMs;
+    state.input?.rumble(140, 0.45, 0.3);
     for (const ghost of state.ghosts) {
       ghost.setVulnerable(true, { includeHouse: prefs.immunityPillAffectsHouse });
     }
@@ -805,7 +857,7 @@ function update(dt) {
   if (state.maze.getRemainingStandardPills() === 0) {
     state.levelClearMs = LEVEL_CLEAR_DURATION_MS;
     state.levelClearBonusLife = false;
-    if (state.level >= 2 && state.level % 2 === 0 && state.lives < SCORING.MAX_LIVES) {
+    if (prefs.extraLives && state.level >= 2 && state.level % 2 === 0 && state.lives < SCORING.MAX_LIVES) {
       state.lives += 1;
       state.levelClearBonusLife = true;
     }
@@ -821,7 +873,11 @@ function update(dt) {
   const cipher = state.ghosts[0];
   const slowdownActive = state.slowdownMs > 0;
   for (const ghost of state.ghosts) {
-    ghost.update(dt, state.maze, state.hero, cipher, state.level, { slowdownActive });
+    ghost.update(simDt, state.maze, state.hero, cipher, state.level, {
+      slowdownActive,
+      ghostSpeedMultiplier: prefs.ghostSpeed,
+      aggression: prefs.ghostAggression,
+    });
   }
 
   state.heroHouseImmune = prefs.heroHouseImmunity && isHeroInHouse();
@@ -840,6 +896,8 @@ function tick(timestamp) {
     state.levelAnnounceMs = Math.max(0, state.levelAnnounceMs - dt * 1000);
   }
 
+  state.input?.pollGamepad();
+  if (isPrefsOpen()) updateGamepadStatus();
   update(dt);
   updateHud();
   renderer.render(state);
@@ -906,6 +964,133 @@ function syncCustomGridVisibility(isCustom) {
   }
 }
 
+let capturingAction = null;
+
+function formatKeyLabel(key) {
+  if (!key) return '?';
+  if (key === ' ') return 'Space';
+  if (key === 'ArrowUp') return '↑';
+  if (key === 'ArrowDown') return '↓';
+  if (key === 'ArrowLeft') return '←';
+  if (key === 'ArrowRight') return '→';
+  return key.length === 1 ? key.toUpperCase() : key;
+}
+
+function setKeyElements(container, keys) {
+  if (!container) return;
+  const nodes = [];
+  keys.forEach((keyText, index) => {
+    if (index > 0) nodes.push(document.createTextNode(' / '));
+    const kbd = document.createElement('kbd');
+    kbd.className = 'help-key';
+    kbd.textContent = keyText;
+    nodes.push(kbd);
+  });
+  container.replaceChildren(...nodes);
+}
+
+function syncControlHints() {
+  const kb = prefs.keybinds;
+  const moveText = [
+    formatKeyLabel(kb.up),
+    formatKeyLabel(kb.down),
+    formatKeyLabel(kb.left),
+    formatKeyLabel(kb.right),
+  ].join(' ');
+  setKeyElements(helpUi.keyMove, [moveText, 'W A S D']);
+  setKeyElements(helpUi.keyPause, [formatKeyLabel(kb.pause), 'Esc', 'Enter']);
+  setKeyElements(helpUi.keyRestart, [formatKeyLabel(kb.restart)]);
+  setKeyElements(helpUi.keySettings, [formatKeyLabel(kb.settings)]);
+  setKeyElements(helpUi.keyHelp, [formatKeyLabel(kb.help)]);
+
+  const touchLabel =
+    prefs.touchMode === 'dpad'
+      ? 'On-Screen D-Pad'
+      : prefs.touchMode === 'both'
+        ? 'Swipe + D-Pad'
+        : 'Swipe';
+  const padLabels = GAMEPAD_BUTTON_LABELS[prefs.gamepadStyle] ?? GAMEPAD_BUTTON_LABELS.generic;
+  if (helpUi.touchGamepad) {
+    helpUi.touchGamepad.textContent =
+      `${touchLabel} · ${padLabels.label} (${padLabels.confirm} Resume, ${padLabels.pause} Pause, ${padLabels.restart} Restart)`;
+  }
+  if (tutorialUi.controlsText) {
+    tutorialUi.controlsText.textContent =
+      `Move with ${moveText} (or W A S D), ${touchLabel}, or Gamepad. Collect all standard pills to clear the level.`;
+  }
+  if (tutorialUi.settingsText) {
+    tutorialUi.settingsText.textContent =
+      `Press ${formatKeyLabel(kb.pause)} or Esc to pause/resume, ${formatKeyLabel(kb.restart)} to restart, ${formatKeyLabel(kb.help)} for How to Play, and ${formatKeyLabel(kb.settings)} for Settings (Appearance, Accessibility, Audio & Gameplay Difficulty Presets, and Controls).`;
+  }
+}
+
+function syncTouchDpadVisibility() {
+  if (!touchDpadEl) return;
+  touchDpadEl.hidden = prefs.touchMode === 'swipe';
+}
+
+function updateGamepadStatus() {
+  if (!prefsUi.gamepadStatus) return;
+  const padName = state.input?.getConnectedGamepadName?.() ?? null;
+  prefsUi.gamepadStatus.dataset.connected = padName ? 'true' : 'false';
+  prefsUi.gamepadStatus.textContent = padName
+    ? `Connected: ${padName}`
+    : 'No gamepad detected — press any controller button to connect.';
+}
+
+function stopKeyCapture() {
+  capturingAction = null;
+  for (const btn of prefsUi.keybindButtons) {
+    btn.dataset.capturing = 'false';
+  }
+}
+
+function syncKeybindButtons() {
+  const sourceKeys = draftPrefs?.keybinds ?? prefs.keybinds;
+  for (const btn of prefsUi.keybindButtons) {
+    const action = btn.dataset.keyAction;
+    if (!action) continue;
+    btn.textContent =
+      capturingAction === action ? 'Press a key...' : formatKeyLabel(sourceKeys[action]);
+    btn.dataset.capturing = capturingAction === action ? 'true' : 'false';
+  }
+}
+
+function detectMatchingDifficulty(p) {
+  for (const [key, preset] of Object.entries(DIFFICULTY_PRESETS)) {
+    if (
+      p.ghostSpeed === preset.ghostSpeed &&
+      p.ghostAggression === preset.ghostAggression &&
+      p.pillVisibility === preset.pillVisibility &&
+      p.gameSpeed === preset.gameSpeed &&
+      p.startingLevel === preset.startingLevel &&
+      p.startingLives === preset.startingLives &&
+      p.extraLives === preset.extraLives
+    ) {
+      return key;
+    }
+  }
+  return 'custom';
+}
+
+function applyDifficultyPresetToDraft(presetKey) {
+  if (!draftPrefs) return;
+  const preset = DIFFICULTY_PRESETS[presetKey];
+  if (!preset) {
+    draftPrefs.difficulty = 'custom';
+    return;
+  }
+  draftPrefs.difficulty = presetKey;
+  draftPrefs.ghostSpeed = preset.ghostSpeed;
+  draftPrefs.ghostAggression = preset.ghostAggression;
+  draftPrefs.pillVisibility = preset.pillVisibility;
+  draftPrefs.gameSpeed = preset.gameSpeed;
+  draftPrefs.startingLevel = preset.startingLevel;
+  draftPrefs.startingLives = preset.startingLives;
+  draftPrefs.extraLives = preset.extraLives;
+  syncPrefsModalInputs();
+}
+
 function syncPrefsModalInputs() {
   const sourcePrefs = draftPrefs ?? prefs;
   const mobile = isMobileDevice();
@@ -929,6 +1114,13 @@ function syncPrefsModalInputs() {
   }
   syncCustomGridVisibility(!mobile && !isPreset);
   if (prefsUi.livesSelect) prefsUi.livesSelect.value = String(sourcePrefs.startingLives);
+  if (prefsUi.difficultySelect) prefsUi.difficultySelect.value = sourcePrefs.difficulty;
+  if (prefsUi.ghostSpeedSelect) prefsUi.ghostSpeedSelect.value = String(sourcePrefs.ghostSpeed);
+  if (prefsUi.ghostAggressionSelect) prefsUi.ghostAggressionSelect.value = sourcePrefs.ghostAggression;
+  if (prefsUi.pillVisibilitySelect) prefsUi.pillVisibilitySelect.value = sourcePrefs.pillVisibility;
+  if (prefsUi.gameSpeedSelect) prefsUi.gameSpeedSelect.value = String(sourcePrefs.gameSpeed);
+  if (prefsUi.startingLevelSelect) prefsUi.startingLevelSelect.value = String(sourcePrefs.startingLevel);
+  setToggleState(prefsUi.extraLivesToggle, sourcePrefs.extraLives);
   setToggleState(prefsUi.soundEnabled, sourcePrefs.soundEnabled);
   const volumePct = Math.round(sourcePrefs.soundVolume * 100);
   if (prefsUi.soundVolume) prefsUi.soundVolume.value = String(volumePct);
@@ -942,6 +1134,12 @@ function syncPrefsModalInputs() {
   if (prefsUi.glowSelect) prefsUi.glowSelect.value = sourcePrefs.glowIntensity;
   if (prefsUi.animationSelect) prefsUi.animationSelect.value = sourcePrefs.animationMode;
   if (prefsUi.uiScaleSelect) prefsUi.uiScaleSelect.value = String(sourcePrefs.uiScale);
+  if (prefsUi.touchModeSelect) prefsUi.touchModeSelect.value = sourcePrefs.touchMode;
+  if (prefsUi.swipeSensitivitySelect) prefsUi.swipeSensitivitySelect.value = sourcePrefs.swipeSensitivity;
+  if (prefsUi.gamepadStyleSelect) prefsUi.gamepadStyleSelect.value = sourcePrefs.gamepadStyle;
+  setToggleState(prefsUi.gamepadVibrationToggle, sourcePrefs.gamepadVibration);
+  syncKeybindButtons();
+  updateGamepadStatus();
   syncThemeInputs();
   syncApplyButtonLabel();
 }
@@ -968,16 +1166,23 @@ function readDraftStartingLives() {
   return prefs.startingLives;
 }
 
+function readDraftStartingLevel() {
+  const chosen = Number(prefsUi.startingLevelSelect?.value);
+  return STARTING_LEVELS.includes(chosen) ? chosen : prefs.startingLevel;
+}
+
 function doesDraftRequireRestart() {
   if (!isPrefsOpen()) return false;
   const nextGridSize = readDraftGridSize();
   const nextLives = readDraftStartingLives();
+  const nextLevel = readDraftStartingLevel();
   const nextRandomize = prefsUi.randomizePills
     ? getToggleState(prefsUi.randomizePills)
     : prefs.randomizePowerPills;
   return (
     nextGridSize !== prefs.gridSize ||
     nextLives !== prefs.startingLives ||
+    nextLevel !== prefs.startingLevel ||
     nextRandomize !== prefs.randomizePowerPills
   );
 }
@@ -1006,7 +1211,8 @@ function openPrefsModal() {
   wasPausedBeforeModal = state.paused;
   if (!state.gameOver) state.paused = true;
   draftThemeState = cloneThemeState(themeManager.getState());
-  draftPrefs = { ...prefs };
+  draftPrefs = { ...prefs, keybinds: { ...prefs.keybinds } };
+  stopKeyCapture();
   if (prefsUi.status) prefsUi.status.textContent = '';
   prefsUi.modal.hidden = false;
   activatePrefsTab('tab-appearance');
@@ -1028,6 +1234,7 @@ function onGridSelectChange() {
 
 function closePrefsModal() {
   if (!prefsUi.modal || prefsUi.modal.hidden) return;
+  stopKeyCapture();
   draftThemeState = null;
   draftPrefs = null;
   prefsUi.modal.hidden = true;
@@ -1094,8 +1301,37 @@ function advanceTutorialStep() {
 
 function applyPrefs() {
   const needsRestart = doesDraftRequireRestart();
+  stopKeyCapture();
   prefs.gridSize = readDraftGridSize();
   prefs.startingLives = readDraftStartingLives();
+  prefs.startingLevel = readDraftStartingLevel();
+  if (prefsUi.ghostSpeedSelect) prefs.ghostSpeed = Number(prefsUi.ghostSpeedSelect.value) || 1;
+  if (prefsUi.ghostAggressionSelect) prefs.ghostAggression = prefsUi.ghostAggressionSelect.value;
+  if (prefsUi.pillVisibilitySelect) {
+    prefs.pillVisibility = prefsUi.pillVisibilitySelect.value;
+    state.pillVisibility = prefs.pillVisibility;
+  }
+  if (prefsUi.gameSpeedSelect) prefs.gameSpeed = Number(prefsUi.gameSpeedSelect.value) || 1;
+  if (prefsUi.extraLivesToggle) prefs.extraLives = getToggleState(prefsUi.extraLivesToggle);
+  prefs.difficulty = detectMatchingDifficulty(prefs);
+  if (draftPrefs?.keybinds) {
+    prefs.keybinds = { ...draftPrefs.keybinds };
+    state.input?.setKeybinds(prefs.keybinds);
+  }
+  if (prefsUi.touchModeSelect) {
+    prefs.touchMode = prefsUi.touchModeSelect.value;
+    state.input?.setTouchMode(prefs.touchMode);
+    syncTouchDpadVisibility();
+  }
+  if (prefsUi.swipeSensitivitySelect) {
+    prefs.swipeSensitivity = prefsUi.swipeSensitivitySelect.value;
+    state.input?.setSwipeSensitivity(prefs.swipeSensitivity);
+  }
+  if (prefsUi.gamepadStyleSelect) prefs.gamepadStyle = prefsUi.gamepadStyleSelect.value;
+  if (prefsUi.gamepadVibrationToggle) {
+    prefs.gamepadVibration = getToggleState(prefsUi.gamepadVibrationToggle);
+    state.input?.setGamepadVibration(prefs.gamepadVibration);
+  }
   if (prefsUi.soundEnabled) {
     prefs.soundEnabled = getToggleState(prefsUi.soundEnabled);
     audio.setEnabled(prefs.soundEnabled);
@@ -1127,6 +1363,7 @@ function applyPrefs() {
   if (prefsUi.animationSelect) applyAnimationMode(prefsUi.animationSelect.value);
   if (prefsUi.uiScaleSelect) applyUiScale(prefsUi.uiScaleSelect.value);
   syncAudioUi();
+  syncControlHints();
   draftThemeState = null;
   draftPrefs = null;
   if (prefsUi.modal) prefsUi.modal.hidden = true;
@@ -1206,7 +1443,8 @@ function resetThemeToDefault({ silent = false } = {}) {
 }
 
 function resetPrefsToDefault() {
-  draftPrefs = { ...DEFAULT_PREFS };
+  stopKeyCapture();
+  draftPrefs = { ...DEFAULT_PREFS, keybinds: { ...DEFAULT_KEYBINDS } };
   resetThemeToDefault({ silent: true });
   syncPrefsModalInputs();
   updateThemePreview();
@@ -1300,12 +1538,43 @@ function togglePrefsModal() {
   else openPrefsModal();
 }
 
+function matchesBoundKey(event, boundKey) {
+  if (!boundKey) return false;
+  if (boundKey.length === 1) return event.key.toLowerCase() === boundKey.toLowerCase();
+  return event.key === boundKey;
+}
+
 function onGlobalKeyDown(event) {
   audio.unlock();
   if (event.repeat || event.altKey) return;
 
-  const key = event.key.toLowerCase();
   const hasPrimaryModifier = event.ctrlKey || event.metaKey;
+
+  if (capturingAction && isPrefsOpen()) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (event.key === 'Escape') {
+      stopKeyCapture();
+      syncKeybindButtons();
+      return;
+    }
+    if (hasPrimaryModifier || event.key === 'Shift' || event.key === 'Control' || event.key === 'Meta') {
+      return;
+    }
+    const nextKey = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+    if (draftPrefs?.keybinds) {
+      const prevKey = draftPrefs.keybinds[capturingAction];
+      for (const [act, val] of Object.entries(draftPrefs.keybinds)) {
+        if (act !== capturingAction && val.toLowerCase() === nextKey.toLowerCase()) {
+          draftPrefs.keybinds[act] = prevKey;
+        }
+      }
+      draftPrefs.keybinds[capturingAction] = nextKey;
+    }
+    stopKeyCapture();
+    syncKeybindButtons();
+    return;
+  }
 
   if (event.key === 'Escape' && !hasPrimaryModifier) {
     if (isTutorialOpen()) {
@@ -1342,7 +1611,7 @@ function onGlobalKeyDown(event) {
     return;
   }
 
-  if (event.key === '?' && !hasPrimaryModifier) {
+  if (!hasPrimaryModifier && matchesBoundKey(event, prefs.keybinds.help)) {
     if (isPrefsOpen() || isTutorialOpen()) return;
     event.preventDefault();
     event.stopImmediatePropagation();
@@ -1350,7 +1619,7 @@ function onGlobalKeyDown(event) {
     return;
   }
 
-  if (key === 'o' && !hasPrimaryModifier) {
+  if (!hasPrimaryModifier && matchesBoundKey(event, prefs.keybinds.settings)) {
     if (isHelpOpen() || isTutorialOpen()) return;
     event.preventDefault();
     event.stopImmediatePropagation();
@@ -1358,7 +1627,7 @@ function onGlobalKeyDown(event) {
     return;
   }
 
-  if (key === 'r' && !hasPrimaryModifier) {
+  if (!hasPrimaryModifier && matchesBoundKey(event, prefs.keybinds.restart)) {
     if (isAnyModalOpen()) return;
     event.preventDefault();
     event.stopImmediatePropagation();
@@ -1406,13 +1675,30 @@ function init() {
         resumeFromPause();
       }
     },
+    onRestart: () => {
+      if (isAnyModalOpen()) return;
+      restartGame();
+    },
     onDirectionInput: () => {
       if (state.awaitingLevelStart && !state.gameOver && state.levelClearMs === 0 && !isAnyModalOpen()) {
         resumeFromPause();
       }
     },
     isBlocked: isAnyModalOpen,
+    keybinds: prefs.keybinds,
+    touchMode: prefs.touchMode,
+    swipeSensitivity: prefs.swipeSensitivity,
+    gamepadVibration: prefs.gamepadVibration,
   });
+  for (const btn of touchDpadButtons) {
+    btn.addEventListener('pointerdown', (event) => {
+      event.preventDefault();
+      audio.unlock();
+      state.input?.triggerDirection(btn.dataset.dpadDir);
+    });
+  }
+  syncTouchDpadVisibility();
+  syncControlHints();
   updateHud();
   syncAudioUi();
   applyFontFamily(prefs.fontFamily);
@@ -1464,7 +1750,54 @@ function init() {
   });
   prefsUi.gridSelect?.addEventListener('change', onGridSelectChange);
   prefsUi.gridCustomInput?.addEventListener('input', syncApplyButtonLabel);
-  prefsUi.livesSelect?.addEventListener('change', syncApplyButtonLabel);
+  prefsUi.livesSelect?.addEventListener('change', () => {
+    if (draftPrefs && prefsUi.livesSelect) {
+      draftPrefs.startingLives = readDraftStartingLives();
+      draftPrefs.difficulty = detectMatchingDifficulty(draftPrefs);
+      if (prefsUi.difficultySelect) prefsUi.difficultySelect.value = draftPrefs.difficulty;
+    }
+    syncApplyButtonLabel();
+  });
+  prefsUi.difficultySelect?.addEventListener('change', () => {
+    if (prefsUi.difficultySelect) {
+      applyDifficultyPresetToDraft(prefsUi.difficultySelect.value);
+    }
+  });
+  const onAdvancedGameplayChange = () => {
+    if (!draftPrefs) return;
+    if (prefsUi.ghostSpeedSelect) draftPrefs.ghostSpeed = Number(prefsUi.ghostSpeedSelect.value) || 1;
+    if (prefsUi.ghostAggressionSelect) draftPrefs.ghostAggression = prefsUi.ghostAggressionSelect.value;
+    if (prefsUi.pillVisibilitySelect) draftPrefs.pillVisibility = prefsUi.pillVisibilitySelect.value;
+    if (prefsUi.gameSpeedSelect) draftPrefs.gameSpeed = Number(prefsUi.gameSpeedSelect.value) || 1;
+    draftPrefs.startingLevel = readDraftStartingLevel();
+    if (prefsUi.extraLivesToggle) draftPrefs.extraLives = getToggleState(prefsUi.extraLivesToggle);
+    draftPrefs.difficulty = detectMatchingDifficulty(draftPrefs);
+    if (prefsUi.difficultySelect) prefsUi.difficultySelect.value = draftPrefs.difficulty;
+    syncApplyButtonLabel();
+  };
+  prefsUi.ghostSpeedSelect?.addEventListener('change', onAdvancedGameplayChange);
+  prefsUi.ghostAggressionSelect?.addEventListener('change', onAdvancedGameplayChange);
+  prefsUi.pillVisibilitySelect?.addEventListener('change', onAdvancedGameplayChange);
+  prefsUi.gameSpeedSelect?.addEventListener('change', onAdvancedGameplayChange);
+  prefsUi.startingLevelSelect?.addEventListener('change', onAdvancedGameplayChange);
+  prefsUi.extraLivesToggle?.addEventListener('click', (event) => {
+    onToggleButtonClick(event);
+    onAdvancedGameplayChange();
+  });
+  for (const btn of prefsUi.keybindButtons) {
+    btn.addEventListener('click', () => {
+      const action = btn.dataset.keyAction;
+      if (!action) return;
+      capturingAction = capturingAction === action ? null : action;
+      syncKeybindButtons();
+    });
+  }
+  prefsUi.keysResetBtn?.addEventListener('click', () => {
+    stopKeyCapture();
+    if (draftPrefs) draftPrefs.keybinds = { ...DEFAULT_KEYBINDS };
+    syncKeybindButtons();
+  });
+  prefsUi.gamepadVibrationToggle?.addEventListener('click', onToggleButtonClick);
   prefsUi.soundEnabled?.addEventListener('click', onToggleButtonClick);
   prefsUi.soundVolume?.addEventListener('input', onModalVolumeInput);
   prefsUi.immunityPill?.addEventListener('click', onToggleButtonClick);

@@ -234,10 +234,10 @@ function createGhost(def, ghostHub) {
     state.vulnerable = includeHouse && isHouseMode;
   }
 
-  function refreshRoamTarget(maze, hero) {
+  function refreshRoamTarget(maze, hero, chaseRadius = ROAMER_CHASE_RADIUS) {
     const heroX = Math.round(hero.x);
     const heroY = Math.round(hero.y);
-    if (manhattan(state.x, state.y, heroX, heroY) <= ROAMER_CHASE_RADIUS) {
+    if (manhattan(state.x, state.y, heroX, heroY) <= chaseRadius) {
       state.roamTarget = { x: heroX, y: heroY };
       return;
     }
@@ -250,7 +250,14 @@ function createGhost(def, ghostHub) {
     }
   }
 
-  function update(dt, maze, hero, cipherGhost, level = 1, { slowdownActive = false } = {}) {
+  function update(
+    dt,
+    maze,
+    hero,
+    cipherGhost,
+    level = 1,
+    { slowdownActive = false, ghostSpeedMultiplier = 1, aggression = 'normal' } = {}
+  ) {
     if (state.mode === 'waiting' || state.mode === 'cooldown') {
       state.waitMs = Math.max(0, state.waitMs - dt * 1000);
       if (state.waitMs === 0) {
@@ -263,7 +270,16 @@ function createGhost(def, ghostHub) {
       SPEEDS.GHOST_MAX_BONUS,
       Math.max(0, level - 1) * SPEEDS.GHOST_LEVEL_STEP
     );
-    const baseSpeed = (SPEEDS.GHOST_TILES_PER_SEC + levelBonus) * def.speedMultiplier;
+    const baseSpeed =
+      (SPEEDS.GHOST_TILES_PER_SEC + levelBonus) * def.speedMultiplier * ghostSpeedMultiplier;
+    const effectiveEpsilon =
+      aggression === 'low'
+        ? Math.min(0.65, def.epsilon + 0.15)
+        : aggression === 'high'
+          ? def.epsilon * 0.5
+          : def.epsilon;
+    const chaseRadius =
+      aggression === 'low' ? 4 : aggression === 'high' ? 10 : ROAMER_CHASE_RADIUS;
     let speed = baseSpeed;
     if (state.mode === 'returning') {
       speed = baseSpeed * SPEEDS.GHOST_RETURN_MULTIPLIER;
@@ -298,7 +314,7 @@ function createGhost(def, ghostHub) {
           nextDir = findShortestReturnDir(maze, state.x, state.y, spawn.x, spawn.y);
         } else {
           if (def.role === 'roamer') {
-            refreshRoamTarget(maze, hero);
+            refreshRoamTarget(maze, hero, chaseRadius);
           }
 
           const target = state.vulnerable
@@ -312,7 +328,7 @@ function createGhost(def, ghostHub) {
             state.y,
             target,
             state.vulnerable,
-            def.epsilon,
+            effectiveEpsilon,
             maze
           );
         }

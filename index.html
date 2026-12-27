@@ -113,6 +113,13 @@
     <div class="stage">
       <canvas id="game-canvas" role="img" aria-label="Neon Maze Chase game board"></canvas>
     </div>
+
+    <div class="touch-dpad" id="touch-dpad" role="group" aria-label="Touch direction pad" hidden>
+      <button type="button" class="dpad-btn dpad-up" data-dpad-dir="UP" aria-label="Move Up">&#9650;</button>
+      <button type="button" class="dpad-btn dpad-left" data-dpad-dir="LEFT" aria-label="Move Left">&#9664;</button>
+      <button type="button" class="dpad-btn dpad-down" data-dpad-dir="DOWN" aria-label="Move Down">&#9660;</button>
+      <button type="button" class="dpad-btn dpad-right" data-dpad-dir="RIGHT" aria-label="Move Right">&#9654;</button>
+    </div>
   </main>
 
   <div class="modal-backdrop" id="prefs-modal" role="dialog" aria-modal="true" aria-labelledby="prefs-title" hidden>
@@ -129,6 +136,7 @@
         <button type="button" class="prefs-tab" id="tab-appearance" role="tab" aria-selected="true" aria-controls="panel-appearance">APPEARANCE</button>
         <button type="button" class="prefs-tab" id="tab-accessibility" role="tab" aria-selected="false" aria-controls="panel-accessibility">ACCESSIBILITY</button>
         <button type="button" class="prefs-tab" id="tab-gameplay" role="tab" aria-selected="false" aria-controls="panel-gameplay">AUDIO &amp; GAMEPLAY</button>
+        <button type="button" class="prefs-tab" id="tab-controls" role="tab" aria-selected="false" aria-controls="panel-controls">CONTROLS</button>
       </div>
 
       <div class="prefs-tab-panels">
@@ -403,6 +411,92 @@
 
             <div class="pref-row">
               <div class="pref-label-wrap">
+                <label class="pref-label" for="pref-difficulty">DIFFICULTY PRESET</label>
+                <span class="pref-default">Default: Normal</span>
+              </div>
+              <select class="pref-select" id="pref-difficulty">
+                <option value="easy">Easy</option>
+                <option value="normal" selected>Normal (100%)</option>
+                <option value="hard">Hard</option>
+                <option value="custom">Custom</option>
+              </select>
+            </div>
+
+            <details class="pref-advanced" id="pref-advanced-details">
+              <summary class="pref-advanced-summary">ADVANCED GAMEPLAY TUNING</summary>
+              <div class="pref-advanced-body">
+                <div class="pref-row">
+                  <div class="pref-label-wrap">
+                    <label class="pref-label" for="pref-ghost-speed">GHOST SPEED</label>
+                    <span class="pref-default">Default: 100%</span>
+                  </div>
+                  <select class="pref-select" id="pref-ghost-speed">
+                    <option value="0.75">75%</option>
+                    <option value="1" selected>100%</option>
+                    <option value="1.25">125%</option>
+                  </select>
+                </div>
+
+                <div class="pref-row">
+                  <div class="pref-label-wrap">
+                    <label class="pref-label" for="pref-ghost-aggression">GHOST AGGRESSION</label>
+                    <span class="pref-default">Default: Normal</span>
+                  </div>
+                  <select class="pref-select" id="pref-ghost-aggression">
+                    <option value="low">Low</option>
+                    <option value="normal" selected>Normal</option>
+                    <option value="high">High</option>
+                  </select>
+                </div>
+
+                <div class="pref-row">
+                  <div class="pref-label-wrap">
+                    <label class="pref-label" for="pref-pill-visibility">PILL VISIBILITY</label>
+                    <span class="pref-default">Default: Normal</span>
+                  </div>
+                  <select class="pref-select" id="pref-pill-visibility">
+                    <option value="normal" selected>Normal</option>
+                    <option value="enhanced">Enhanced</option>
+                  </select>
+                </div>
+
+                <div class="pref-row">
+                  <div class="pref-label-wrap">
+                    <label class="pref-label" for="pref-game-speed">GAME SPEED</label>
+                    <span class="pref-default">Default: 100%</span>
+                  </div>
+                  <select class="pref-select" id="pref-game-speed">
+                    <option value="0.75">75%</option>
+                    <option value="1" selected>100%</option>
+                    <option value="1.25">125%</option>
+                  </select>
+                </div>
+
+                <div class="pref-row">
+                  <div class="pref-label-wrap">
+                    <label class="pref-label" for="pref-starting-level">STARTING LEVEL</label>
+                    <span class="pref-default">Default: 1</span>
+                  </div>
+                  <select class="pref-select" id="pref-starting-level">
+                    <option value="1" selected>1</option>
+                    <option value="2">2</option>
+                    <option value="3">3</option>
+                    <option value="5">5</option>
+                  </select>
+                </div>
+
+                <div class="pref-row pref-row-inline">
+                  <div class="pref-label-wrap">
+                    <label class="pref-label" for="pref-extra-lives">EXTRA LIVES</label>
+                    <span class="pref-default">Default: ON</span>
+                  </div>
+                  <button type="button" class="pref-toggle" id="pref-extra-lives" role="switch" aria-checked="true">ON</button>
+                </div>
+              </div>
+            </details>
+
+            <div class="pref-row">
+              <div class="pref-label-wrap">
                 <svg class="pref-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <rect x="3" y="3" width="7" height="7"></rect>
                   <rect x="14" y="3" width="7" height="7"></rect>
@@ -512,6 +606,99 @@
             </div>
           </section>
         </div>
+
+        <div class="prefs-tab-panel" id="panel-controls" role="tabpanel" aria-labelledby="tab-controls" hidden>
+          <section class="pref-section" aria-labelledby="pref-sec-keys">
+            <div class="pref-section-header">
+              <h3 class="pref-section-title" id="pref-sec-keys">KEYBOARD REMAPPING</h3>
+              <button type="button" class="btn-reset btn-compact" id="btn-keys-reset">RESET KEYS</button>
+            </div>
+            <div class="pref-keybinds-list">
+              <div class="pref-keybind-row">
+                <span class="pref-label">MOVE UP</span>
+                <button type="button" class="pref-key-btn" data-key-action="up">ArrowUp</button>
+              </div>
+              <div class="pref-keybind-row">
+                <span class="pref-label">MOVE DOWN</span>
+                <button type="button" class="pref-key-btn" data-key-action="down">ArrowDown</button>
+              </div>
+              <div class="pref-keybind-row">
+                <span class="pref-label">MOVE LEFT</span>
+                <button type="button" class="pref-key-btn" data-key-action="left">ArrowLeft</button>
+              </div>
+              <div class="pref-keybind-row">
+                <span class="pref-label">MOVE RIGHT</span>
+                <button type="button" class="pref-key-btn" data-key-action="right">ArrowRight</button>
+              </div>
+              <div class="pref-keybind-row">
+                <span class="pref-label">PAUSE / RESUME</span>
+                <button type="button" class="pref-key-btn" data-key-action="pause">P</button>
+              </div>
+              <div class="pref-keybind-row">
+                <span class="pref-label">RESTART</span>
+                <button type="button" class="pref-key-btn" data-key-action="restart">R</button>
+              </div>
+              <div class="pref-keybind-row">
+                <span class="pref-label">SETTINGS</span>
+                <button type="button" class="pref-key-btn" data-key-action="settings">O</button>
+              </div>
+              <div class="pref-keybind-row">
+                <span class="pref-label">HOW TO PLAY</span>
+                <button type="button" class="pref-key-btn" data-key-action="help">?</button>
+              </div>
+            </div>
+          </section>
+
+          <section class="pref-section" aria-labelledby="pref-sec-touch">
+            <h3 class="pref-section-title" id="pref-sec-touch">TOUCH &amp; GAMEPAD</h3>
+
+            <div class="pref-row">
+              <div class="pref-label-wrap">
+                <label class="pref-label" for="pref-touch-mode">TOUCH CONTROL MODE</label>
+                <span class="pref-default">Default: Swipe</span>
+              </div>
+              <select class="pref-select" id="pref-touch-mode">
+                <option value="swipe" selected>Swipe</option>
+                <option value="dpad">D-pad</option>
+                <option value="both">Both (Swipe + D-pad)</option>
+              </select>
+            </div>
+
+            <div class="pref-row">
+              <div class="pref-label-wrap">
+                <label class="pref-label" for="pref-swipe-sensitivity">SWIPE SENSITIVITY</label>
+                <span class="pref-default">Default: Normal</span>
+              </div>
+              <select class="pref-select" id="pref-swipe-sensitivity">
+                <option value="low">Low</option>
+                <option value="normal" selected>Normal</option>
+                <option value="high">High</option>
+              </select>
+            </div>
+
+            <div class="pref-row">
+              <div class="pref-label-wrap">
+                <label class="pref-label" for="pref-gamepad-style">GAMEPAD PROMPT STYLE</label>
+                <span class="pref-default">Default: Generic</span>
+              </div>
+              <select class="pref-select" id="pref-gamepad-style">
+                <option value="generic" selected>Generic</option>
+                <option value="xbox">Xbox</option>
+                <option value="playstation">PlayStation</option>
+              </select>
+            </div>
+
+            <div class="pref-row pref-row-inline">
+              <div class="pref-label-wrap">
+                <label class="pref-label" for="pref-gamepad-vibration">GAMEPAD VIBRATION</label>
+                <span class="pref-default">Default: ON</span>
+              </div>
+              <button type="button" class="pref-toggle" id="pref-gamepad-vibration" role="switch" aria-checked="true">ON</button>
+            </div>
+
+            <div class="gamepad-status" id="gamepad-status" data-connected="false">No gamepad detected — press any controller button to connect.</div>
+          </section>
+        </div>
       </div>
 
       <div class="modal-actions">
@@ -546,27 +733,27 @@
         <ul class="help-controls">
           <li class="help-control-row">
             <span class="help-action">Move</span>
-            <span class="help-keys"><kbd class="help-key">↑</kbd> <kbd class="help-key">↓</kbd> <kbd class="help-key">←</kbd> <kbd class="help-key">→</kbd> / <kbd class="help-key">W</kbd> <kbd class="help-key">A</kbd> <kbd class="help-key">S</kbd> <kbd class="help-key">D</kbd></span>
+            <span class="help-keys" id="help-key-move"><kbd class="help-key">↑</kbd> <kbd class="help-key">↓</kbd> <kbd class="help-key">←</kbd> <kbd class="help-key">→</kbd> / <kbd class="help-key">W</kbd> <kbd class="help-key">A</kbd> <kbd class="help-key">S</kbd> <kbd class="help-key">D</kbd></span>
           </li>
           <li class="help-control-row">
-            <span class="help-action">Pause</span>
-            <span class="help-keys"><kbd class="help-key">P</kbd> / <kbd class="help-key">Esc</kbd></span>
-          </li>
-          <li class="help-control-row">
-            <span class="help-action">Resume</span>
-            <span class="help-keys"><kbd class="help-key">P</kbd> / <kbd class="help-key">Enter</kbd></span>
+            <span class="help-action">Pause / Resume</span>
+            <span class="help-keys" id="help-key-pause"><kbd class="help-key">P</kbd> / <kbd class="help-key">Esc</kbd> / <kbd class="help-key">Enter</kbd></span>
           </li>
           <li class="help-control-row">
             <span class="help-action">Restart</span>
-            <span class="help-keys"><kbd class="help-key">R</kbd></span>
+            <span class="help-keys" id="help-key-restart"><kbd class="help-key">R</kbd></span>
           </li>
           <li class="help-control-row">
             <span class="help-action">Settings</span>
-            <span class="help-keys"><kbd class="help-key">O</kbd></span>
+            <span class="help-keys" id="help-key-settings"><kbd class="help-key">O</kbd></span>
           </li>
           <li class="help-control-row">
             <span class="help-action">Help</span>
-            <span class="help-keys"><kbd class="help-key">?</kbd></span>
+            <span class="help-keys" id="help-key-help"><kbd class="help-key">?</kbd></span>
+          </li>
+          <li class="help-control-row">
+            <span class="help-action">Touch / Gamepad</span>
+            <span class="help-keys" id="help-touch-gamepad">Swipe · Gamepad D-Pad / Stick</span>
           </li>
         </ul>
       </section>
@@ -599,7 +786,7 @@
 
       <div class="tutorial-step" data-tutorial-step="1">
         <h3 class="tutorial-step-title">1. MOVE &amp; CLEAR PILLS</h3>
-        <p class="tutorial-step-text">Use Arrow keys or W A S D (or swipe on mobile) to guide Pulse. Collect all standard pills to clear the level.</p>
+        <p class="tutorial-step-text" id="tutorial-controls-text">Use Arrow keys or W A S D (or swipe on mobile / Gamepad) to guide Pulse. Collect all standard pills to clear the level.</p>
       </div>
 
       <div class="tutorial-step" data-tutorial-step="2" hidden>
@@ -609,7 +796,7 @@
 
       <div class="tutorial-step" data-tutorial-step="3" hidden>
         <h3 class="tutorial-step-title">3. SETTINGS &amp; SHORTCUTS</h3>
-        <p class="tutorial-step-text">Press P or Esc to pause/resume, Enter to resume, R to restart, ? for How to Play, and O for tabbed Settings (Appearance, Accessibility palettes/glow/motion/UI scale, and Audio &amp; Gameplay).</p>
+        <p class="tutorial-step-text" id="tutorial-settings-text">Press P or Esc to pause/resume, R to restart, ? for How to Play, and O for Settings (Appearance, Accessibility, Audio &amp; Gameplay Difficulty Presets, and Controls).</p>
       </div>
 
       <div class="modal-actions">

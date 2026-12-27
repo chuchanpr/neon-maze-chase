@@ -136,9 +136,11 @@ function renderPills(
   fontFamily,
   glowFactor,
   reducedMotion,
-  palette
+  palette,
+  enhancedPills = false
 ) {
   const pulse = reducedMotion ? 1 : 0.82 + 0.18 * Math.sin(elapsedSec * 5);
+  const pillScale = enhancedPills ? 1.15 : 1;
   const accent = theme.accent || COLORS.PILL_POWER;
   const bonusColor = palette?.pillBonus ?? COLORS.PILL_BONUS;
   const starColor = palette?.pillStar ?? COLORS.PILL_STAR;
@@ -154,12 +156,20 @@ function renderPills(
       const cy = (y + 0.5) * cell;
 
       if (pill === PILL.STANDARD) {
+        const stdRadius = enhancedPills
+          ? Math.max(3, cell * 0.16)
+          : Math.max(2, cell * 0.11);
         ctx.fillStyle = theme.pillStandard;
         ctx.beginPath();
-        ctx.arc(cx, cy, Math.max(2, cell * 0.11), 0, Math.PI * 2);
+        ctx.arc(cx, cy, stdRadius, 0, Math.PI * 2);
         ctx.fill();
+        if (enhancedPills) {
+          ctx.strokeStyle = hexToRgba(theme.text, 0.35);
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
       } else if (pill === PILL.POWER) {
-        const radius = Math.max(4, cell * 0.24 * pulse);
+        const radius = Math.max(4, cell * 0.24 * pulse * pillScale);
         if (glowFactor > 0) {
           ctx.strokeStyle = hexToRgba(accent, Math.min(0.8, 0.45 * glowFactor));
           ctx.lineWidth = 1.5;
@@ -173,7 +183,7 @@ function renderPills(
         ctx.arc(cx, cy, radius, 0, Math.PI * 2);
         ctx.fill();
       } else if (pill === PILL.BONUS) {
-        const r = Math.max(4, cell * 0.24 * pulse);
+        const r = Math.max(4, cell * 0.24 * pulse * pillScale);
         ctx.fillStyle = bonusColor;
         ctx.strokeStyle = theme.text;
         ctx.lineWidth = 1.25;
@@ -187,7 +197,7 @@ function renderPills(
         ctx.stroke();
       } else if (pill === PILL.STAR) {
         if (isSpecialExpiring(specialPills?.starRemainingMs ?? 0, elapsedSec)) continue;
-        const outerR = Math.max(5, cell * 0.34 * pulse);
+        const outerR = Math.max(5, cell * 0.34 * pulse * pillScale);
         ctx.fillStyle = starColor;
         ctx.strokeStyle = theme.text;
         ctx.lineWidth = 1.25;
@@ -196,7 +206,7 @@ function renderPills(
         ctx.stroke();
       } else if (pill === PILL.LIFE) {
         if (isSpecialExpiring(specialPills?.lifeRemainingMs ?? 0, elapsedSec)) continue;
-        const r = Math.max(6, cell * 0.34 * pulse);
+        const r = Math.max(6, cell * 0.34 * pulse * pillScale);
         ctx.fillStyle = hexToRgba(lifeColor, 0.2);
         ctx.strokeStyle = lifeColor;
         ctx.lineWidth = 1.75;
@@ -212,7 +222,7 @@ function renderPills(
         ctx.fillText('+1', cx, cy + 0.5);
       } else if (pill === PILL.SLOWDOWN) {
         if (isSpecialExpiring(specialPills?.slowdownRemainingMs ?? 0, elapsedSec)) continue;
-        const r = Math.max(6, cell * 0.34 * pulse);
+        const r = Math.max(6, cell * 0.34 * pulse * pillScale);
         ctx.fillStyle = hexToRgba(slowdownColor, 0.2);
         ctx.strokeStyle = slowdownColor;
         ctx.lineWidth = 1.75;
@@ -473,7 +483,8 @@ export function createRenderer(ctx) {
       fontFamily,
       glowFactor,
       reducedMotion,
-      state.ghostPalette
+      state.ghostPalette,
+      state.pillVisibility === 'enhanced'
     );
 
     if (!state.paused) {
