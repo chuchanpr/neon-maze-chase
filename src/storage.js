@@ -1,6 +1,56 @@
 import { STORAGE } from './config.js';
 
 const TUTORIAL_SEEN_KEY = 'nmc_tutorial_seen';
+const LEGACY_UI_SCALE_MAP = new Map([
+  [1.1, 1.15],
+  [1.25, 1.3],
+]);
+const KNOWN_LEGACY_PREF_KEYS = new Set([
+  'gridSize',
+  'startingLives',
+  'soundEnabled',
+  'soundVolume',
+  'musicEnabled',
+  'musicVolume',
+  'immunityPillAffectsHouse',
+  'heroHouseImmunity',
+  'randomizePowerPills',
+  'pauseAtLevelStart',
+  'confirmRestart',
+  'fontFamily',
+  'ghostPalette',
+  'glowIntensity',
+  'animationMode',
+  'uiScale',
+  'difficulty',
+  'ghostSpeed',
+  'ghostAggression',
+  'pillVisibility',
+  'gameSpeed',
+  'startingLevel',
+  'extraLives',
+  'keybinds',
+  'touchMode',
+  'swipeSensitivity',
+  'gamepadStyle',
+  'gamepadVibration',
+]);
+
+function isPlainObject(value) {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function normalizeMigratedPrefs(rawPrefs) {
+  if (!isPlainObject(rawPrefs)) return null;
+  const next = { ...rawPrefs };
+  if (LEGACY_UI_SCALE_MAP.has(next.uiScale)) {
+    next.uiScale = LEGACY_UI_SCALE_MAP.get(next.uiScale);
+  }
+  if (next.animationMode === undefined && typeof next.reducedMotion === 'boolean') {
+    next.animationMode = next.reducedMotion ? 'reduced' : 'system';
+  }
+  return next;
+}
 
 function getCookieBasePath() {
   if (typeof location === 'undefined') return '/';
@@ -77,23 +127,44 @@ export function markTutorialSeen() {
 }
 
 export function migrateSettingsPayload(raw) {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
-  if (raw.prefs || raw.theme) {
+  if (!isPlainObject(raw)) return null;
+  const currentVersion = STORAGE.SETTINGS_SCHEMA_VERSION;
+  if (raw.version !== undefined) {
+    if (!Number.isInteger(raw.version) || raw.version < 0) return null;
+    if (raw.version > currentVersion) {
+      return { unsupported: true, version: raw.version, prefs: null, theme: null };
+    }
+  }
+
+  if (raw.prefs !== undefined || raw.theme !== undefined) {
+    const prefs = normalizeMigratedPrefs(raw.prefs);
+    const theme = isPlainObject(raw.theme) ? raw.theme : null;
+    if (!prefs && !theme) return null;
     return {
-      version: 1,
-      prefs: raw.prefs && typeof raw.prefs === 'object' && !Array.isArray(raw.prefs) ? raw.prefs : null,
-      theme: raw.theme && typeof raw.theme === 'object' && !Array.isArray(raw.theme) ? raw.theme : null,
+      version: currentVersion,
+      migratedFrom: raw.version ?? 1,
+      prefs,
+      theme,
     };
   }
-  // Support legacy flat settings objects
-  return { version: 1, prefs: raw, theme: null };
+
+  const hasKnownKey = Object.keys(raw).some((key) => KNOWN_LEGACY_PREF_KEYS.has(key));
+  if (!hasKnownKey) return null;
+  return {
+    version: currentVersion,
+    migratedFrom: 0,
+    prefs: normalizeMigratedPrefs(raw),
+    theme: null,
+  };
 }
 
 export function loadSettings() {
   try {
     const raw = window.localStorage.getItem(STORAGE.SETTINGS_KEY);
     if (!raw) return null;
-    return migrateSettingsPayload(JSON.parse(raw));
+    const migrated = migrateSettingsPayload(JSON.parse(raw));
+    if (!migrated || migrated.unsupported) return null;
+    return migrated;
   } catch {
     return null;
   }

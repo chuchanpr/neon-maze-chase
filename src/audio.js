@@ -26,8 +26,29 @@ export function createAudioEngine({
   let musicTimerId = null;
   let musicStepIndex = 0;
 
+  function handleContextStateChange() {
+    if (!ctx) return;
+    if (ctx.state === 'running') {
+      updateSfxGain();
+      updateMusicGain();
+      syncMusicLoop();
+    } else if (ctx.state === 'closed') {
+      stopMusicLoop();
+      ctx.removeEventListener?.('statechange', handleContextStateChange);
+      ctx = null;
+      sfxGain = null;
+      musicGain = null;
+    }
+  }
+
   function ensureContext() {
     if (!AudioCtx) return null;
+    if (ctx && ctx.state === 'closed') {
+      ctx.removeEventListener?.('statechange', handleContextStateChange);
+      ctx = null;
+      sfxGain = null;
+      musicGain = null;
+    }
     if (!ctx) {
       try {
         ctx = new AudioCtx();
@@ -38,8 +59,11 @@ export function createAudioEngine({
         musicGain = ctx.createGain();
         musicGain.gain.setValueAtTime(isMusicEnabled ? musicLevel : 0, ctx.currentTime);
         musicGain.connect(ctx.destination);
+        ctx.addEventListener?.('statechange', handleContextStateChange);
       } catch {
         ctx = null;
+        sfxGain = null;
+        musicGain = null;
         return null;
       }
     }
@@ -60,26 +84,39 @@ export function createAudioEngine({
   }
 
   function playTone(audioCtx, destination, type, freqStart, freqEnd, offsetSec, durationSec, peakGain) {
-    const start = audioCtx.currentTime + offsetSec;
-    const stop = start + durationSec;
-    const osc = audioCtx.createOscillator();
-    const gain = audioCtx.createGain();
+    if (!audioCtx || !destination || audioCtx.state !== 'running') return;
+    try {
+      const start = audioCtx.currentTime + offsetSec;
+      const stop = start + durationSec;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
 
-    osc.type = type;
-    osc.frequency.setValueAtTime(freqStart, start);
-    if (freqEnd !== freqStart) {
-      osc.frequency.exponentialRampToValueAtTime(freqEnd, stop);
+      osc.type = type;
+      osc.frequency.setValueAtTime(freqStart, start);
+      if (freqEnd !== freqStart) {
+        osc.frequency.exponentialRampToValueAtTime(freqEnd, stop);
+      }
+
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.linearRampToValueAtTime(peakGain, start + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.0001, stop);
+
+      osc.connect(gain);
+      gain.connect(destination);
+      osc.onended = () => {
+        try {
+          osc.disconnect();
+          gain.disconnect();
+        } catch {
+          // Ignore disconnect errors on already-released nodes
+        }
+      };
+
+      osc.start(start);
+      osc.stop(stop + 0.01);
+    } catch {
+      // Ignore transient Web Audio scheduling errors
     }
-
-    gain.gain.setValueAtTime(0.0001, start);
-    gain.gain.linearRampToValueAtTime(peakGain, start + 0.008);
-    gain.gain.exponentialRampToValueAtTime(0.0001, stop);
-
-    osc.connect(gain);
-    gain.connect(destination);
-
-    osc.start(start);
-    osc.stop(stop + 0.01);
   }
 
   function stopMusicLoop() {
@@ -160,17 +197,31 @@ export function createAudioEngine({
   function playStandardPill() {
     if (!isEnabled || level <= 0) return;
     const audioCtx = ensureContext();
-    if (!audioCtx) return;
+    if (!audioCtx || audioCtx.state !== 'running') return;
     playTone(audioCtx, sfxGain, 'triangle', 680, 920, 0, 0.055, 0.18);
   }
 
   function playSpecialPill() {
     if (!isEnabled || level <= 0) return;
     const audioCtx = ensureContext();
-    if (!audioCtx) return;
+    if (!audioCtx || audioCtx.state !== 'running') return;
     playTone(audioCtx, sfxGain, 'sine', 520, 560, 0, 0.08, 0.22);
     playTone(audioCtx, sfxGain, 'sine', 700, 760, 0.055, 0.085, 0.22);
     playTone(audioCtx, sfxGain, 'triangle', 940, 1080, 0.11, 0.11, 0.24);
+  }
+
+  function destroy() {
+    isMusicActive = false;
+    stopMusicLoop();
+    if (ctx) {
+      ctx.removeEventListener?.('statechange', handleContextStateChange);
+      if (ctx.state !== 'closed') {
+        ctx.close().catch(() => {});
+      }
+      ctx = null;
+      sfxGain = null;
+      musicGain = null;
+    }
   }
 
   return {
@@ -184,5 +235,6 @@ export function createAudioEngine({
     resume,
     playStandardPill,
     playSpecialPill,
+    destroy,
   };
 }

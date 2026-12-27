@@ -59,6 +59,7 @@ export function createInput(
     onConfirmStart,
     onRestart,
     onDirectionInput,
+    onGamepadChange,
     isBlocked,
     keybinds: initialKeybinds,
     touchMode: initialTouchMode = 'swipe',
@@ -75,6 +76,7 @@ export function createInput(
   let touchMode = initialTouchMode;
   let swipeThresholdPx = SWIPE_SENSITIVITY_PX[initialSwipeSensitivity] ?? SWIPE_SENSITIVITY_PX.normal;
   let gamepadVibration = Boolean(initialVibration);
+  let activeGamepadIndex = null;
   let lastPadDirName = null;
   let lastPadConfirm = false;
   let lastPadPause = false;
@@ -189,23 +191,66 @@ export function createInput(
     }
   }
 
+  function resetGamepadEdgeState() {
+    lastPadDirName = null;
+    lastPadConfirm = false;
+    lastPadPause = false;
+    lastPadRestart = false;
+  }
+
   function getActiveGamepad() {
     if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') return null;
-    const pads = navigator.getGamepads();
+    let pads;
+    try {
+      pads = navigator.getGamepads();
+    } catch {
+      return null;
+    }
+    if (!pads) return null;
+    if (activeGamepadIndex !== null && pads[activeGamepadIndex]?.connected) {
+      return pads[activeGamepadIndex];
+    }
     for (const pad of pads) {
-      if (pad && pad.connected) return pad;
+      if (pad && pad.connected) {
+        if (activeGamepadIndex !== pad.index) {
+          activeGamepadIndex = pad.index;
+          resetGamepadEdgeState();
+        }
+        return pad;
+      }
+    }
+    if (activeGamepadIndex !== null) {
+      activeGamepadIndex = null;
+      resetGamepadEdgeState();
     }
     return null;
+  }
+
+  function onGamepadConnected(event) {
+    const pad = event?.gamepad;
+    if (!pad) return;
+    if (activeGamepadIndex === null) {
+      activeGamepadIndex = pad.index;
+      resetGamepadEdgeState();
+    }
+    onGamepadChange?.({ connected: true, id: pad.id });
+  }
+
+  function onGamepadDisconnected(event) {
+    const pad = event?.gamepad;
+    if (!pad) return;
+    if (activeGamepadIndex === pad.index) {
+      activeGamepadIndex = null;
+      resetGamepadEdgeState();
+    }
+    onGamepadChange?.({ connected: false, id: pad.id });
   }
 
   function pollGamepad() {
     if (typeof isBlocked === 'function' && isBlocked()) return;
     const pad = getActiveGamepad();
     if (!pad) {
-      lastPadDirName = null;
-      lastPadConfirm = false;
-      lastPadPause = false;
-      lastPadRestart = false;
+      resetGamepadEdgeState();
       return;
     }
 
@@ -266,6 +311,8 @@ export function createInput(
   }
 
   window.addEventListener('keydown', onKeyDown);
+  window.addEventListener('gamepadconnected', onGamepadConnected);
+  window.addEventListener('gamepaddisconnected', onGamepadDisconnected);
   if (target) {
     target.addEventListener('touchstart', onTouchStart, { passive: true });
     target.addEventListener('touchmove', onTouchMove, { passive: false });
@@ -298,6 +345,8 @@ export function createInput(
     },
     destroy: () => {
       window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('gamepadconnected', onGamepadConnected);
+      window.removeEventListener('gamepaddisconnected', onGamepadDisconnected);
       if (target) {
         target.removeEventListener('touchstart', onTouchStart);
         target.removeEventListener('touchmove', onTouchMove);

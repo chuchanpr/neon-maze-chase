@@ -88,6 +88,7 @@ export const STORAGE = Object.freeze({
   HIGH_SCORE_COOKIE: 'nmc_high_score',
   COOKIE_MAX_AGE_SEC: 31536000,
   SETTINGS_KEY: 'nmc_settings',
+  SETTINGS_SCHEMA_VERSION: 2,
 });
 
 export const AUDIO = Object.freeze({
