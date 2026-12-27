@@ -14,6 +14,39 @@ const SECONDARY_DIR_KEYS = Object.freeze({
 
 const GAMEPAD_AXIS_DEADZONE = 0.4;
 
+const RANGE_OWNED_KEYS = new Set([
+  'ArrowUp',
+  'ArrowDown',
+  'ArrowLeft',
+  'ArrowRight',
+  'Home',
+  'End',
+  'PageUp',
+  'PageDown',
+  'Enter',
+  ' ',
+]);
+
+const TAB_OWNED_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'Home', 'End', 'Enter', ' ']);
+
+export function shouldYieldKeyToFocusedControl(target, key) {
+  if (!target || typeof target.closest !== 'function') return false;
+  if (target.isContentEditable) return true;
+  if (target.closest('textarea, select')) return true;
+
+  const input = target.closest('input');
+  if (input) {
+    return input.type === 'range' ? RANGE_OWNED_KEYS.has(key) : true;
+  }
+
+  if (target.closest('[role="tab"]')) return TAB_OWNED_KEYS.has(key);
+  if (target.closest('button, a[href], summary, [role="button"], [role="switch"]')) {
+    return key === 'Enter' || key === ' ';
+  }
+
+  return false;
+}
+
 function normalizeKey(key) {
   if (!key) return '';
   return key.length === 1 ? key.toLowerCase() : key;
@@ -71,6 +104,7 @@ export function createInput(
 
   function onKeyDown(event) {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (shouldYieldKeyToFocusedControl(event.target, event.key)) return;
     if (typeof isBlocked === 'function' && isBlocked()) return;
 
     if (isPauseKey(event.key)) {

@@ -16,7 +16,7 @@ import {
 } from './config.js';
 import { createGhostGang } from './entities/ghost.js';
 import { createHero } from './entities/hero.js';
-import { createInput } from './input.js';
+import { createInput, shouldYieldKeyToFocusedControl } from './input.js';
 import { createMaze, normalizeOddSize, PILL, TILE } from './maze.js';
 import { createRenderer } from './renderer.js';
 import {
@@ -25,6 +25,7 @@ import {
   loadHighScore,
   loadSettings,
   markTutorialSeen,
+  migrateSettingsPayload,
   saveHighScore,
   saveSettings,
 } from './storage.js';
@@ -42,6 +43,8 @@ const MAX_MOBILE_GRID_DIM = 55;
 
 const gameShell = document.querySelector('.game-shell');
 const canvas = document.getElementById('game-canvas');
+const canvasStatusEl = document.getElementById('canvas-status');
+const gameAnnouncerEl = document.getElementById('game-announcer');
 const stageEl = canvas?.parentElement ?? null;
 const ctx = canvas?.getContext('2d') ?? null;
 const renderer = createRenderer(ctx);
@@ -390,10 +393,14 @@ const state = {
 
 let lastRenderedScore = 0;
 let lastRenderedLives = -1;
+let lastCanvasStatusText = '';
 const LEVEL_ANNOUNCE_DURATION_MS = 2200;
 const SVG_NS = 'http://www.w3.org/2000/svg';
+const FOCUSABLE_SELECTOR =
+  'button:not([disabled]), [href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), details > summary, [tabindex]:not([tabindex="-1"])';
 
 let wasPausedBeforeModal = false;
+let lastFocusedBeforeModal = null;
 let tutorialStep = 1;
 let draftThemeState = null;
 let draftPrefs = null;
@@ -514,6 +521,7 @@ function updateThemePreview() {
   renderThemePreview(prefsUi.themePreviewCanvas, draftTheme, {
     glowIntensity: draftGlow,
     ghostPalette: draftPalette,
+    level: state.level,
   });
 }
 
@@ -550,6 +558,76 @@ function isAnyModalOpen() {
   return isPrefsOpen() || isHelpOpen() || isTutorialOpen() || isRestartConfirmOpen();
 }
 
+function getActiveModal() {
+  if (isRestartConfirmOpen()) return restartConfirmUi.modal;
+  if (isTutorialOpen()) return tutorialUi.modal;
+  if (isHelpOpen()) return helpUi.modal;
+  if (isPrefsOpen()) return prefsUi.modal;
+  return null;
+}
+
+function syncBackgroundInert() {
+  if (gameShell) {
+    gameShell.inert = isAnyModalOpen();
+  }
+}
+
+function getModalFocusableElements(modalEl) {
+  if (!modalEl) return [];
+  return Array.from(modalEl.querySelectorAll(FOCUSABLE_SELECTOR)).filter((el) => {
+    if (el.closest('[hidden]')) return false;
+    return el.getClientRects().length > 0;
+  });
+}
+
+function prepareModalOpen(modalEl, initialFocusEl) {
+  if (!modalEl) return;
+  if (
+    !lastFocusedBeforeModal &&
+    document.activeElement instanceof window.HTMLElement &&
+    !document.activeElement.closest('.modal-backdrop')
+  ) {
+    lastFocusedBeforeModal = document.activeElement;
+  }
+  modalEl.hidden = false;
+  syncBackgroundInert();
+  const target = initialFocusEl && !initialFocusEl.closest('[hidden]')
+    ? initialFocusEl
+    : getModalFocusableElements(modalEl)[0];
+  target?.focus();
+}
+
+function finalizeModalClose(modalEl, { restoreFocus = true } = {}) {
+  if (!modalEl) return;
+  modalEl.hidden = true;
+  syncBackgroundInert();
+  if (restoreFocus && !isAnyModalOpen()) {
+    if (lastFocusedBeforeModal && lastFocusedBeforeModal.isConnected) {
+      lastFocusedBeforeModal.focus();
+    }
+    lastFocusedBeforeModal = null;
+  }
+}
+
+function announceGameEvent(message) {
+  if (!gameAnnouncerEl || !message) return;
+  gameAnnouncerEl.textContent = '';
+  window.requestAnimationFrame(() => {
+    if (gameAnnouncerEl) gameAnnouncerEl.textContent = message;
+  });
+}
+
+function updateCanvasStatus() {
+  if (!canvasStatusEl) return;
+  const status = getGameStatusInfo();
+  const overdriveText = state.overdriveMs > 0 ? ' Overdrive active.' : '';
+  const next = `Status: ${status.label}. Level ${state.level}. Score ${state.score}. Lives ${state.lives}.${overdriveText}`;
+  if (next !== lastCanvasStatusText) {
+    lastCanvasStatusText = next;
+    canvasStatusEl.textContent = next;
+  }
+}
+
 function resetSpecialPillsForLevel() {
   starPill.active = false;
   starPill.remainingMs = 0;
@@ -574,7 +652,10 @@ function resetSpecialPillsForLevel() {
 
 function syncCanvasSize() {
   if (!canvas || !ctx) return;
+  canvas.style.width = '';
+  canvas.style.height = '';
   const rect = (stageEl ?? canvas).getBoundingClientRect();
+  if (rect.width < 32 || rect.height < 32) return;
   const cols = state.maze?.cols || GRID.COLS;
   const rows = state.maze?.rows || GRID.ROWS;
   const cell = Math.max(1, Math.min(rect.width / cols, rect.height / rows));
@@ -676,7 +757,7 @@ function updateHud() {
     const ratio = Math.max(0, Math.min(1, state.overdriveMs / maxMs));
     hud.overdriveFill.style.width = `${(ratio * 100).toFixed(1)}%`;
     const isWarning = state.overdriveMs > 0 && state.overdriveMs <= TIMINGS.POWER_PILL_WARNING_MS;
-    const flickerOff = isWarning && Math.floor(state.elapsedSec * 10) % 2 === 1;
+    const flickerOff = !state.reducedMotion && isWarning && Math.floor(state.elapsedSec * 10) % 2 === 1;
     hud.overdriveFill.style.opacity = flickerOff ? '0.35' : '1';
   }
 
@@ -685,14 +766,20 @@ function updateHud() {
     hud.overdriveTime.dataset.active = active ? 'true' : 'false';
     hud.overdriveTime.textContent = active ? `${(state.overdriveMs / 1000).toFixed(1)}s` : '0.0s';
   }
+
+  updateCanvasStatus();
 }
 
 function addScore(delta) {
   if (delta <= 0) return;
+  const wasNewRecord = state.newRecordThisRun;
   state.score += delta;
   if (state.score > state.highScore) {
     state.highScore = saveHighScore(state.score);
     state.newRecordThisRun = true;
+    if (!wasNewRecord) {
+      announceGameEvent('New high score!');
+    }
   }
 }
 
@@ -708,9 +795,17 @@ function resetPositions() {
 }
 
 function resumeFromPause() {
+  const wasAwaiting = state.awaitingLevelStart;
   state.paused = false;
   state.awaitingLevelStart = false;
   state.heroResumeAnimMs = TIMINGS.HERO_RESUME_ANIM_MS;
+  announceGameEvent(wasAwaiting ? `Level ${state.level} started.` : 'Game resumed.');
+}
+
+function pauseGame() {
+  if (state.paused) return;
+  state.paused = true;
+  announceGameEvent('Game paused.');
 }
 
 function advanceLevel() {
@@ -771,8 +866,10 @@ function handleGhostCollisions() {
 
     if (ghost.vulnerable) {
       const idx = Math.min(state.ghostComboIndex, SCORING.GHOST_COMBO.length - 1);
-      addScore(SCORING.GHOST_COMBO[idx]);
+      const pts = SCORING.GHOST_COMBO[idx];
+      addScore(pts);
       state.ghostComboIndex += 1;
+      announceGameEvent(`Ghost eaten. Plus ${pts} points.`);
       state.input?.rumble(100, 0.35, 0.2);
       if (ghost.mode === 'active') {
         ghost.sendHome();
@@ -786,6 +883,9 @@ function handleGhostCollisions() {
       state.input?.rumble(240, 0.7, 0.65);
       if (state.lives === 0) {
         state.gameOver = true;
+        announceGameEvent(`Game over. Final score ${state.score}.`);
+      } else {
+        announceGameEvent(`Life lost. ${state.lives} ${state.lives === 1 ? 'life' : 'lives'} remaining.`);
       }
       resetPositions();
       break;
@@ -892,6 +992,7 @@ function update(dt) {
       for (const ghost of state.ghosts) {
         ghost.setVulnerable(false);
       }
+      announceGameEvent('Overdrive ended.');
     }
   }
   if (state.slowdownMs > 0) {
@@ -938,9 +1039,11 @@ function update(dt) {
   }
   if (result.extraLife) {
     state.lives = Math.min(SCORING.MAX_LIVES, state.lives + 1);
+    announceGameEvent(`Extra life! ${state.lives} lives.`);
   }
   if (result.activatedSlowdown) {
     state.slowdownMs = TIMINGS.SLOWDOWN_DURATION_MS;
+    announceGameEvent('Ghosts slowed down.');
   }
   if (result.activatedOverdrive) {
     const durationMs = getOverdriveDurationMs(state.level);
@@ -955,6 +1058,7 @@ function update(dt) {
     for (const ghost of state.ghosts) {
       ghost.setVulnerable(true, { includeHouse: prefs.immunityPillAffectsHouse });
     }
+    announceGameEvent('Overdrive active. Ghosts are vulnerable.');
   }
 
   if (state.maze.getRemainingStandardPills() === 0) {
@@ -970,6 +1074,11 @@ function update(dt) {
     for (const ghost of state.ghosts) {
       ghost.setVulnerable(false);
     }
+    announceGameEvent(
+      state.levelClearBonusLife
+        ? `Level ${state.level} cleared. Bonus life awarded.`
+        : `Level ${state.level} cleared.`
+    );
     return;
   }
 
@@ -1361,9 +1470,9 @@ function openPrefsModal() {
   draftPrefs = { ...prefs, keybinds: { ...prefs.keybinds } };
   stopKeyCapture();
   if (prefsUi.status) prefsUi.status.textContent = '';
-  prefsUi.modal.hidden = false;
   activatePrefsTab('tab-appearance');
   syncPrefsModalInputs();
+  prepareModalOpen(prefsUi.modal, prefsUi.tabs[0]);
   updateThemePreview();
 }
 
@@ -1384,7 +1493,7 @@ function closePrefsModal() {
   stopKeyCapture();
   draftThemeState = null;
   draftPrefs = null;
-  prefsUi.modal.hidden = true;
+  finalizeModalClose(prefsUi.modal);
   if (!state.gameOver) state.paused = wasPausedBeforeModal;
 }
 
@@ -1392,12 +1501,12 @@ function openHelpModal() {
   if (!helpUi.modal) return;
   wasPausedBeforeModal = state.paused;
   if (!state.gameOver) state.paused = true;
-  helpUi.modal.hidden = false;
+  prepareModalOpen(helpUi.modal, helpUi.closeBtn);
 }
 
 function closeHelpModal() {
   if (!helpUi.modal || helpUi.modal.hidden) return;
-  helpUi.modal.hidden = true;
+  finalizeModalClose(helpUi.modal);
   if (!state.gameOver) state.paused = wasPausedBeforeModal;
 }
 
@@ -1427,12 +1536,12 @@ function openTutorialModal({ preservePauseState = true } = {}) {
   if (!state.gameOver) state.paused = true;
   tutorialStep = 1;
   renderTutorialStep();
-  tutorialUi.modal.hidden = false;
+  prepareModalOpen(tutorialUi.modal, tutorialUi.nextBtn);
 }
 
 function closeTutorialModal({ markSeen = true } = {}) {
   if (!tutorialUi.modal || tutorialUi.modal.hidden) return;
-  tutorialUi.modal.hidden = true;
+  finalizeModalClose(tutorialUi.modal);
   if (markSeen) markTutorialSeen();
   if (!state.gameOver) state.paused = wasPausedBeforeModal;
 }
@@ -1525,7 +1634,7 @@ function applyPrefs() {
   persistCurrentSettings();
   draftThemeState = null;
   draftPrefs = null;
-  if (prefsUi.modal) prefsUi.modal.hidden = true;
+  if (prefsUi.modal) finalizeModalClose(prefsUi.modal);
   if (needsRestart) {
     restartGame();
   } else if (!state.gameOver) {
@@ -1663,18 +1772,15 @@ async function importSettingsFile(file) {
   if (!file) return;
   try {
     const text = await file.text();
-    const parsed = JSON.parse(text);
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      throw new Error('Invalid format');
-    }
-    if (!parsed.prefs && !parsed.theme) {
+    const migrated = migrateSettingsPayload(JSON.parse(text));
+    if (!migrated || (!migrated.prefs && !migrated.theme)) {
       throw new Error('Missing settings data');
     }
-    if (parsed.prefs) {
-      draftPrefs = sanitizePrefs(parsed.prefs);
+    if (migrated.prefs) {
+      draftPrefs = sanitizePrefs(migrated.prefs);
     }
-    if (parsed.theme) {
-      draftThemeState = cloneThemeState(parsed.theme);
+    if (migrated.theme) {
+      draftThemeState = cloneThemeState(migrated.theme);
     }
     syncPrefsModalInputs();
     updateThemePreview();
@@ -1696,18 +1802,17 @@ function openRestartConfirmModal() {
   if (!restartConfirmUi.modal) return;
   wasPausedBeforeModal = state.paused;
   if (!state.gameOver) state.paused = true;
-  restartConfirmUi.modal.hidden = false;
-  restartConfirmUi.confirmBtn?.focus();
+  prepareModalOpen(restartConfirmUi.modal, restartConfirmUi.confirmBtn);
 }
 
 function closeRestartConfirmModal() {
   if (!restartConfirmUi.modal || restartConfirmUi.modal.hidden) return;
-  restartConfirmUi.modal.hidden = true;
+  finalizeModalClose(restartConfirmUi.modal);
   if (!state.gameOver) state.paused = wasPausedBeforeModal;
 }
 
 function confirmRestartAction() {
-  if (restartConfirmUi.modal) restartConfirmUi.modal.hidden = true;
+  if (restartConfirmUi.modal) finalizeModalClose(restartConfirmUi.modal);
   restartGame();
 }
 
@@ -1793,12 +1898,25 @@ function onClearHighScore() {
   if (prefsUi.status) prefsUi.status.textContent = 'High score cleared';
 }
 
-function isTypingInInput(target) {
-  if (!target || typeof target.closest !== 'function') return false;
-  if (target.isContentEditable) return true;
-  if (target.closest('textarea, select')) return true;
-  const input = target.closest('input');
-  return Boolean(input && input.type !== 'range');
+function trapModalTab(event) {
+  const activeModal = getActiveModal();
+  if (!activeModal) return false;
+  const focusables = getModalFocusableElements(activeModal);
+  if (focusables.length === 0) {
+    event.preventDefault();
+    return true;
+  }
+  const first = focusables[0];
+  const last = focusables[focusables.length - 1];
+  const active = document.activeElement;
+  if (event.shiftKey && (active === first || !activeModal.contains(active))) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && (active === last || !activeModal.contains(active))) {
+    event.preventDefault();
+    first.focus();
+  }
+  return true;
 }
 
 function togglePrefsModal() {
@@ -1844,6 +1962,11 @@ function onGlobalKeyDown(event) {
     return;
   }
 
+  if (event.key === 'Tab' && isAnyModalOpen()) {
+    trapModalTab(event);
+    return;
+  }
+
   if (event.key === 'Escape' && !hasPrimaryModifier) {
     if (isRestartConfirmOpen()) {
       event.preventDefault();
@@ -1871,7 +1994,7 @@ function onGlobalKeyDown(event) {
     }
   }
 
-  if (isTypingInInput(event.target)) return;
+  if (shouldYieldKeyToFocusedControl(event.target, event.key)) return;
 
   if (event.key === 'Escape' && !hasPrimaryModifier) {
     if (state.gameOver || state.levelClearMs > 0) return;
@@ -1880,7 +2003,7 @@ function onGlobalKeyDown(event) {
     if (state.paused) {
       resumeFromPause();
     } else {
-      state.paused = true;
+      pauseGame();
     }
     return;
   }
@@ -1949,7 +2072,7 @@ function onCanvasTap() {
   if (state.paused) {
     resumeFromPause();
   } else {
-    state.paused = true;
+    pauseGame();
   }
 }
 
@@ -1963,7 +2086,7 @@ function init() {
       if (state.paused) {
         resumeFromPause();
       } else {
-        state.paused = true;
+        pauseGame();
       }
     },
     onConfirmStart: () => {
@@ -2006,15 +2129,44 @@ function init() {
   });
   applyUiScale(prefs.uiScale);
   window.addEventListener('resize', () => {
-    syncCanvasSize();
-    updateThemePreview();
+    window.requestAnimationFrame(() => {
+      syncCanvasSize();
+      updateThemePreview();
+    });
+  });
+  if (stageEl && typeof window.ResizeObserver === 'function') {
+    const stageObserver = new window.ResizeObserver(() => {
+      syncCanvasSize();
+    });
+    stageObserver.observe(stageEl);
+  }
+  window.addEventListener('orientationchange', () => {
+    window.requestAnimationFrame(() => {
+      syncCanvasSize();
+      updateThemePreview();
+    });
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      if (!state.paused && !state.gameOver && state.levelClearMs === 0) {
+        pauseGame();
+      }
+      lastTimestamp = null;
+      audio.suspend();
+    } else {
+      audio.resume();
+    }
   });
   canvas.addEventListener('click', onCanvasTap);
   hud.soundToggle?.addEventListener('click', onHudSoundToggle);
   hud.volumeSlider?.addEventListener('input', onHudVolumeInput);
   hud.restartBtn?.addEventListener('click', requestRestart);
   hud.fullscreenBtn?.addEventListener('click', toggleFullscreen);
-  document.addEventListener('fullscreenchange', syncFullscreenUi);
+  document.addEventListener('fullscreenchange', () => {
+    syncFullscreenUi();
+    syncCanvasSize();
+    updateThemePreview();
+  });
   syncFullscreenUi();
   restartConfirmUi.confirmBtn?.addEventListener('click', confirmRestartAction);
   restartConfirmUi.cancelBtn?.addEventListener('click', closeRestartConfirmModal);
@@ -2027,7 +2179,7 @@ function init() {
     if (event.target === helpUi.modal) closeHelpModal();
   });
   helpUi.replayBtn?.addEventListener('click', () => {
-    if (helpUi.modal) helpUi.modal.hidden = true;
+    if (helpUi.modal) finalizeModalClose(helpUi.modal, { restoreFocus: false });
     openTutorialModal({ preservePauseState: false });
   });
   tutorialUi.skipBtn?.addEventListener('click', () => closeTutorialModal({ markSeen: true }));

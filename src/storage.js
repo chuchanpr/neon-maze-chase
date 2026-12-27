@@ -15,25 +15,24 @@ function buildCookieAttributes(maxAgeSec) {
 }
 
 export function loadHighScore() {
-  if (typeof document === 'undefined' || !document.cookie) return 0;
+  try {
+    if (typeof document === 'undefined' || !document.cookie) return 0;
 
-  const prefix = `${STORAGE.HIGH_SCORE_COOKIE}=`;
-  const entries = document.cookie.split(';');
+    const prefix = `${STORAGE.HIGH_SCORE_COOKIE}=`;
+    const entries = document.cookie.split(';');
 
-  for (const entry of entries) {
-    const trimmed = entry.trim();
-    if (!trimmed.startsWith(prefix)) continue;
+    for (const entry of entries) {
+      const trimmed = entry.trim();
+      if (!trimmed.startsWith(prefix)) continue;
 
-    let raw;
-    try {
-      raw = decodeURIComponent(trimmed.slice(prefix.length));
-    } catch {
-      return 0;
+      const raw = decodeURIComponent(trimmed.slice(prefix.length));
+      if (!/^\d+$/.test(raw)) return 0;
+
+      const parsed = Number(raw);
+      return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : 0;
     }
-    if (!/^\d+$/.test(raw)) return 0;
-
-    const parsed = Number(raw);
-    return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : 0;
+  } catch {
+    return 0;
   }
 
   return 0;
@@ -41,16 +40,24 @@ export function loadHighScore() {
 
 export function saveHighScore(score) {
   const normalized = Number.isFinite(score) ? Math.max(0, Math.floor(score)) : 0;
-  if (typeof document !== 'undefined') {
-    const value = encodeURIComponent(String(normalized));
-    document.cookie = `${STORAGE.HIGH_SCORE_COOKIE}=${value}; ${buildCookieAttributes(STORAGE.COOKIE_MAX_AGE_SEC)}`;
+  try {
+    if (typeof document !== 'undefined') {
+      const value = encodeURIComponent(String(normalized));
+      document.cookie = `${STORAGE.HIGH_SCORE_COOKIE}=${value}; ${buildCookieAttributes(STORAGE.COOKIE_MAX_AGE_SEC)}`;
+    }
+  } catch {
+    // Ignore cookie errors in restricted contexts
   }
   return normalized;
 }
 
 export function clearHighScore() {
-  if (typeof document === 'undefined') return;
-  document.cookie = `${STORAGE.HIGH_SCORE_COOKIE}=; ${buildCookieAttributes(0)}`;
+  try {
+    if (typeof document === 'undefined') return;
+    document.cookie = `${STORAGE.HIGH_SCORE_COOKIE}=; ${buildCookieAttributes(0)}`;
+  } catch {
+    // Ignore cookie errors in restricted contexts
+  }
 }
 
 export function hasSeenTutorial() {
@@ -69,12 +76,24 @@ export function markTutorialSeen() {
   }
 }
 
+export function migrateSettingsPayload(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  if (raw.prefs || raw.theme) {
+    return {
+      version: 1,
+      prefs: raw.prefs && typeof raw.prefs === 'object' && !Array.isArray(raw.prefs) ? raw.prefs : null,
+      theme: raw.theme && typeof raw.theme === 'object' && !Array.isArray(raw.theme) ? raw.theme : null,
+    };
+  }
+  // Support legacy flat settings objects
+  return { version: 1, prefs: raw, theme: null };
+}
+
 export function loadSettings() {
   try {
     const raw = window.localStorage.getItem(STORAGE.SETTINGS_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null;
+    return migrateSettingsPayload(JSON.parse(raw));
   } catch {
     return null;
   }

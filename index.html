@@ -114,7 +114,7 @@
       </div>
     </header>
 
-    <div class="status-strip" aria-live="polite">
+    <div class="status-strip">
       <span class="game-status-badge" id="hud-game-status" data-state="ready">READY</span>
       <div class="overdrive-bar" aria-hidden="true">
         <div class="overdrive-fill" id="overdrive-fill"></div>
@@ -123,8 +123,11 @@
     </div>
 
     <div class="stage">
-      <canvas id="game-canvas" role="img" aria-label="Neon Maze Chase game board"></canvas>
+      <canvas id="game-canvas" role="img" aria-label="Neon Maze Chase game board" aria-describedby="canvas-status"></canvas>
+      <p class="sr-only" id="canvas-status">Status: Ready. Level 1. Score 0. Lives 2.</p>
     </div>
+
+    <div class="sr-only" id="game-announcer" aria-live="polite" aria-atomic="true"></div>
 
     <div class="touch-dpad" id="touch-dpad" role="group" aria-label="Touch direction pad" hidden>
       <button type="button" class="dpad-btn dpad-up" data-dpad-dir="UP" aria-label="Move Up">&#9650;</button>

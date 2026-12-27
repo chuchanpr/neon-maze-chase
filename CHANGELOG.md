@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.9.1] - 2026-12-27
+
+### Fixed
+- **Keyboard Input Ownership (`src/input.js`, `src/main.js`):** Added `shouldYieldKeyToFocusedControl()` so focused buttons, switches, tabs, sliders, inputs, and selects retain their native keys (`Enter`/`Space` on buttons, Arrow keys on range sliders, typing in inputs) without interfering with gameplay or custom keybinds.
+- **Modal Accessibility (`src/main.js`, `styles/main.css`):** Added initial focus entry, `Tab`/`Shift+Tab` focus trapping, `inert` background prevention on `.game-shell`, `Escape` closing, and focus restoration across Settings, Help, Tutorial, and Restart Confirmation dialogs.
+- **Canvas Accessibility & HUD Announcements (`index.html`, `styles/main.css`, `src/main.js`):** Removed `aria-live="polite"` from `.status-strip` so per-frame Overdrive countdowns no longer interrupt screen readers; added `#canvas-status` (`aria-describedby`) and `#game-announcer` (`aria-live="polite"`) for discrete state and event announcements.
+- **Theme Preview Accuracy (`src/theme.js`, `src/theme-preview.js`, `src/renderer.js`, `styles/main.css`):** Shared `resolveWallTheme()` between the live game renderer and Settings preview, mirrored `high` glow `shadowBlur` and CSS glow, and replaced hardcoded preview badge colors with `--hud-green`.
+- **Consistent Focus Visibility (`styles/main.css`):** Added project-wide `:focus-visible` outlines across all HUD, modal, tab, settings, and D-pad controls.
+- **Reduced-Motion Canvas Consistency (`src/renderer.js`, `src/main.js`):** Disabled 10Hz/12Hz strobe flickering on expiring special pills, warning-state vulnerable ghosts, and the HUD Overdrive bar when reduced motion is active, and passed `theme`/`glowFactor`/`reducedMotion` to paused hero rendering.
+- **Mobile Orientation, Viewport & Resilience (`src/main.js`, `src/audio.js`, `src/storage.js`, `src/theme.js`, `styles/main.css`):** Added `orientationchange` and `fullscreenchange` canvas resizes, safe-area modal padding, compact landscape D-pad sizing, `visibilitychange` auto-pause + audio suspend/resume, `try/catch` cookie and `AudioContext` guards, hex color validation in `cloneThemeState()`, and `migrateSettingsPayload()` schema normalization.
+
 ## [1.9.0] - 2026-12-27
 
 ### Added
