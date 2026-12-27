@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.0.1] - 2026-12-27
+
+### Added
+- **Screen Reader Gameplay Cues (`src/sr-feedback.js`, `index.html`, `src/main.js`):** Added `#pref-screen-reader-cues` (`SCREEN READER CUES`, default `ON`) and throttled intersection, blocked-turn, threat, and nearby vulnerable ghost announcements to `#game-announcer`, plus richer open-exit and threat summaries in `#canvas-status`.
+
+### Fixed
+- **Touch D-Pad Activation (`src/main.js`):** Deduplicated `pointerdown` and synthetic `click` events on `#touch-dpad` buttons while preserving keyboard `Enter`/`Space` activation.
+
+### Documentation
+- **Architecture & README Consistency (`docs/architecture.md`, `README.md`):** Updated module responsibilities, input handling, renderer/offscreen caching, audio lifecycle, persistence/schema v2, and accessibility/screen-reader cue documentation to match the current implementation, and fixed duplicate section numbering.
+
 ## [2.0.0] - 2026-12-27
 
 ### Added

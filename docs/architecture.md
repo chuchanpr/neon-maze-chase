@@ -8,25 +8,26 @@
 - **Relative Asset Paths:** `index.html` references `styles/main.css` and `src/main.js` without leading slashes so the app works both at `/` and under project subpaths (e.g., `/neon-maze-chase/`).
 - **Strict Content Security Policy (CSP):** `index.html` enforces `default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com;` so Google Sans loads cleanly with a `system-ui` fallback.
 - **DOM Security:** No `innerHTML` or dynamic HTML string injection is used; HUD values are updated via `textContent` and `data-*` attributes, and all gameplay visuals are drawn via Canvas 2D.
-- **HiDPI & Frame Pacing:** `src/main.js` scales the canvas using `devicePixelRatio` for crisp lines on HiDPI displays and clamps `requestAnimationFrame` delta-time to `TIMINGS.MAX_DT_SEC` (`0.05s`) to prevent large simulation jumps across tab switches.
+- **HiDPI & Frame Pacing:** `src/main.js` scales the canvas using `devicePixelRatio` (capped at `2`) for crisp lines on HiDPI displays and clamps `requestAnimationFrame` delta-time to `TIMINGS.MAX_DT_SEC` (`0.05s`) to prevent large simulation jumps across tab switches.
 
 ---
 
 ## 2. Module Responsibilities
 
-- **`index.html`**: Semantic shell containing the HUD (`SCORE`, `HIGH SCORE` + `NEW RECORD` badge, `LEVEL` + transition badge, `LIVES` + heart icons, audio controls, Restart, and Settings gear button `#btn-prefs`), the `.status-strip` (`READY`/`PLAYING`/`PAUSED`/`LEVEL CLEARED`/`GAME OVER` badge, Overdrive bar, and remaining seconds), the `<canvas id="game-canvas">` stage, and the `#prefs-modal` Settings dialog.
-- **`styles/main.css`**: Responsive layout and theme CSS variables (`surface`, `border`, `muted`, `accent`, `backdrop`), sizing the game container for desktop and mobile viewports without horizontal overflow, plus HUD value colors (`#hud-score` yellow, `#hud-high-score` green, `#hud-level` blue, and dynamic `data-tone` coloring on `#hud-lives`: `danger` red at `0`, `warn` yellow at `1`, `ok` green when `> 1`).
-- **`src/config.js`**: Frozen configuration constants (`GRID`, `SPEEDS`, `TIMINGS`, `SCORING`, `COLORS`, `STORAGE`, `AUDIO`) shared across all modules.
-- **`src/main.js`**: Central state machine, game loop, HUD synchronization, Overdrive/special-pill timers, collision handling, level transitions (`LEVEL CLEAR` / `GAME OVER`), and session-only `prefs` state for the Settings modal.
+- **`index.html`**: Semantic shell containing the HUD (`SCORE`, `HIGH SCORE` + `NEW RECORD` badge, `LEVEL` + transition badge, `LIVES` + heart icons, SFX toggle & volume slider, Statistics `#btn-stats`, Fullscreen `#btn-fullscreen`, Help `#btn-help`, Restart `#btn-restart`, and Settings `#btn-prefs`), the `.status-strip` (`READY`/`PLAYING`/`PAUSED`/`LEVEL CLEARED`/`GAME OVER` badge, Overdrive bar, and remaining seconds), `<canvas id="game-canvas">` with `#canvas-status` (`aria-describedby`) and `#game-announcer` (`aria-live="polite"`), `#touch-dpad`, and modals (`#prefs-modal`, `#stats-modal`, `#help-modal`, `#tutorial-modal`, `#restart-confirm-modal`).
+- **`styles/main.css`**: Responsive layout and theme CSS variables (`surface`, `border`, `muted`, `accent`, `backdrop`), sizing the game container for desktop and mobile viewports without horizontal overflow, plus HUD semantic colors (`--hud-yellow`, `--hud-green`, `--hud-blue`, `--hud-red`, dynamic `data-tone` coloring on `#hud-lives`), project-wide `:focus-visible` outlines, reduced-motion CSS, D-pad positioning/sizing (`data-dpad-pos`, `data-dpad-size`), and modal styles.
+- **`src/config.js`**: Frozen configuration constants (`GRID`, `SPEEDS`, `TIMINGS`, `SCORING`, `COLORS`, `STORAGE`, `AUDIO`, `FONT_PRESETS`, `COLOR_PALETTES`/`GHOST_PALETTES`, `GHOST_STYLES`, `ACCESSIBILITY_PRESETS`, `DPAD_POSITIONS`, `DPAD_SIZES`, `GLOW_LEVELS`, `UI_SCALES`, `STARTING_LEVELS`, `DIFFICULTY_PRESETS`, `SWIPE_SENSITIVITY_PX`, `DEFAULT_KEYBINDS`, `GAMEPAD_BUTTON_LABELS`) shared across all modules.
+- **`src/main.js`**: Central state machine, game loop, HUD synchronization, Overdrive/special-pill timers, collision handling, level transitions (`LEVEL CLEAR` / `GAME OVER`), persisted `prefs` & `theme` management (with Draft/Preview/Commit, Export/Import, and Accessibility/Difficulty preset detection), lifetime & session statistics tracking, modal focus/`inert`/restore management, `visibilitychange`/`pagehide` auto-pause, and `init()`/`cleanup()` lifecycle.
 - **`src/maze.js`**: Procedural odd-lattice braided maze generator (`createMaze`), warp tunnel layout, connectivity verification, pill placement, and tile/step boundary API.
-- **`src/input.js`**: Keyboard (`Arrow` keys, `WASD`, `P`, `Space`, `Enter`, `Esc`) and single-touch swipe gesture handling.
+- **`src/input.js`**: Remappable keyboard bindings (with `WASD`/`Space` fallbacks and `shouldYieldKeyToFocusedControl()`), single-touch swipe gesture handling (`SWIPE_SENSITIVITY_PX`), on-screen D-pad `triggerDirection()`, and Gamepad polling, reconnection (`gamepadconnected`/`gamepaddisconnected`), and `rumble()`.
 - **`src/entities/hero.js`**: Grid-snapped hero movement, turn buffering, and facing/mouth-animation state.
 - **`src/entities/ghost.js`**: Four-sentinel Ghost Gang AI, staggered hub release, stochastic intersection pathing, vulnerable mode, and BFS hub return.
-- **`src/renderer.js`**: HTML5 Canvas 2D drawing for the grid, maze walls, warp portals, pills, hero, ghosts, and overlays (`PAUSED`, `LEVEL CLEAR`, `GAME OVER`).
-- **`src/audio.js`**: Zero-asset Web Audio API synthesizer for standard and special pill sound effects.
-- **`src/theme.js`**: Session-scoped theme engine supporting System (`prefers-color-scheme`), curated Light/Dark presets, custom background/text colors, and WCAG 2.1 contrast ratio / text-color suggestion helpers.
-- **`src/theme-preview.js`**: Miniature maze Canvas 2D renderer for the live theme preview panel inside the Settings modal.
-- **`src/storage.js`**: Browser cookie persistence (`nmc_high_score`) with dynamic path scoping and strict integer validation.
+- **`src/renderer.js`**: HTML5 Canvas 2D drawing with offscreen static maze/grid layer caching (`ensureStaticLayer`), warp portals, pills (with `enhanced` pill visibility), hero, ghosts (`drawGhostShape()` supporting `classic`, `scalloped`, and `neon-ring`), reduced-motion consistency, and overlays (`PAUSED`, `LEVEL CLEAR`, `GAME OVER`).
+- **`src/audio.js`**: Zero-asset Web Audio API synthesizer with separate `sfxGain` and `musicGain` buses, procedural background music loop, and `unlock()`/`suspend()`/`resume()`/`destroy()` plus `statechange` and closed-context recovery.
+- **`src/theme.js`**: Persisted theme engine supporting System (`prefers-color-scheme`), curated Light/Dark presets (`classic`, `midnight-paper`, `slate-ivory`), custom background/text/accent/wall colors, `resolveWallTheme()`, `hexToRgba()`, and 6-category WCAG 2.1 contrast ratio / text-color suggestion helpers.
+- **`src/theme-preview.js`**: Miniature maze Canvas 2D renderer for the live theme preview panel inside `#prefs-modal`, sharing `resolveWallTheme()` and `drawGhostShape()`.
+- **`src/sr-feedback.js`**: Screen-reader feedback engine (`buildCanvasStatusText()`, `formatDirectionsList()`, `analyzeThreat()`, `createScreenReaderFeedback()`) powering `#canvas-status` and throttled intersection, blocked-turn, threat, and vulnerability cues for `#game-announcer`.
+- **`src/storage.js`**: Browser cookie persistence (`nmc_high_score`) with dynamic path scoping and strict integer validation, plus `localStorage` persistence for settings (`nmc_settings`, schema v2 with `migrateSettingsPayload()`), first-visit tutorial (`nmc_tutorial_seen`), and gameplay statistics (`nmc_stats`).
 
 ---
 
@@ -66,9 +67,10 @@
 
 ### Input Handling (`src/input.js`)
 
-- **Keyboard:** Maps `ArrowUp`/`ArrowDown`/`ArrowLeft`/`ArrowRight` and `W`/`A`/`S`/`D` (case-insensitive) to canonical `DIRECTIONS`. `P` and `Space` toggle pause (ignoring `event.repeat`), while `Enter` restarts on `GAME OVER` and directional keys/swipes or `Enter`/`Space`/`P`/tap resume from pause.
+- **Keyboard:** Maps remappable `keybinds` (defaulting to `Arrow` keys, `P` pause, `R` restart, `O` settings, `?` help, `F` fullscreen) plus `WASD` and `Space` fallbacks when unbound. `Enter` resumes from pause or restarts on `GAME OVER`, and `shouldYieldKeyToFocusedControl()` yields native keys (`Enter`/`Space` on buttons, Arrow/Home/End/Page keys on range sliders, typing in inputs/selects) to focused controls.
 - **Shortcut Safety:** Events with `ctrlKey`, `metaKey`, or `altKey` are ignored so standard browser shortcuts (`Ctrl+R`/`Cmd+R`, `Ctrl+S`/`Cmd+S`) remain intact; Arrow keys and `Space` call `preventDefault()` to prevent page scrolling.
-- **Touch Swipes:** Tracks a single active touch on `#game-canvas`. Once displacement exceeds `24px`, the dominant axis sets the buffered direction and re-anchors the touch origin so players can chain corner turns in one continuous swipe.
+- **Touch Swipes & On-Screen D-Pad:** Tracks a single active touch on `.game-shell` (excluding HUD, modals, and controls) when `touchMode` is `'swipe'` or `'both'`. Once displacement exceeds `SWIPE_SENSITIVITY_PX` (`36px` low, `24px` normal, `14px` high), the dominant axis sets the buffered direction and re-anchors the touch origin for chained corner turns. When `touchMode` is `'dpad'` or `'both'`, `#touch-dpad` dispatches `triggerDirection()` with `pointerdown`/`click` deduplication in `src/main.js` and configurable `dpadPosition`/`dpadSize`.
+- **Gamepad:** `pollGamepad()` reads `navigator.getGamepads()` (wrapped in `try/catch`) for D-pad and left analog stick movement (`0.4` deadzone) plus confirm, pause, and restart buttons, while `gamepadconnected`/`gamepaddisconnected` track `activeGamepadIndex`, reset edge state, and `rumble()` triggers `dual-rumble` vibration when enabled.
 
 ### Grid-Snapped Movement & Turn Buffering (`src/entities/hero.js`)
 
@@ -115,22 +117,24 @@ At every tile center, each active ghost queries `maze.getValidDirections(tileX, 
 
 ## 6. Renderer, Audio & Themes (`src/renderer.js`, `src/audio.js`, `src/theme.js`)
 
-### Canvas Renderer (`src/renderer.js`)
+### Canvas Renderer, Scaling & Caching (`src/renderer.js`, `src/main.js`)
 
-- **Grid, Walls & Portals:** Draws `1px` grid guides aligned to half-pixel coordinates, `TILE.WALL` blocks using `COLORS.LEVEL_THEMES` cycled per level, violet-accented `TILE.HUB` cells, and warp portal markers.
-- **Pills:** Renders `PILL.STANDARD` (dots), `PILL.POWER` (pulsing cyan orbs), `PILL.BONUS` (pulsing golden diamonds), and timed `PILL.STAR` / `PILL.LIFE` pills with `2s` expiration flicker.
-- **Hero Wedge Mouth & Pause UX:** Renders the hero as a circular arc with a directional wedge mouth (`0.04–0.62 rad` oscillating via `Math.sin(elapsedSec * 18)` while moving; `0.28 rad` idle). While paused (including `awaitingLevelStart` when `prefs.pauseAtLevelStart` is `true`), ghosts are hidden, the hero renders above the overlay with a pulsing neon highlight ring, and resuming runs a `2000ms` (`TIMINGS.HERO_RESUME_ANIM_MS`) hero scale-down (`1.65×` → `1.0×`).
-- **Ghosts & Overlays:** Renders role-colored sentinels with directional eyes, hollow cyan/glitching vulnerable ghosts, translucent ring + floating eyes for `'returning'` ghosts, reduced-opacity `'cooldown'` ghosts, and centered `PAUSED`, `LEVEL CLEAR`, and `GAME OVER` overlays.
+- **Canvas Scaling & Resize:** `syncCanvasSize()` measures the `.stage` container, computes square tile dimensions for `cols × rows` (supporting mobile rectangular auto-fit), caps `devicePixelRatio` at `2`, and updates `ctx.setTransform(dpr, 0, 0, dpr, 0, 0)` on `ResizeObserver`, `resize`, `orientationchange`, and `fullscreenchange`.
+- **Offscreen Static Cache:** `ensureStaticLayer()` caches the background, `1px` half-pixel-aligned grid lines, `TILE.WALL` blocks (via `resolveWallTheme()`), and violet-accented `TILE.HUB` cells to an offscreen canvas invalidated only when dimensions, `maze`, `theme`, `wallColorMode`/`wallStroke`, or `glowIntensity` change.
+- **Pills & Portals:** Renders warp portal markers, `PILL.STANDARD` (dots), `PILL.POWER` (pulsing cyan/accent orbs), `PILL.BONUS` (diamonds), and timed `PILL.STAR` / `PILL.LIFE` / `PILL.SLOWDOWN` pills with `2s` expiration flicker (disabled when `reducedMotion` is active) and optional `enhanced` visibility scaling/contrast rings.
+- **Hero Wedge Mouth & Pause UX:** Renders the hero as a circular arc with a directional wedge mouth (`0.04–0.62 rad` oscillating via `Math.sin(elapsedSec * 18)` while moving; `0.28 rad` idle). While paused (including `awaitingLevelStart` when `prefs.pauseAtLevelStart` is `true`), ghosts are hidden, the hero renders above the overlay with a neon highlight ring, and resuming runs a `2000ms` (`TIMINGS.HERO_RESUME_ANIM_MS`) hero scale-down (`1.65×` → `1.0×`).
+- **Ghosts & Overlays:** Renders role-colored sentinels via `drawGhostShape()` (`classic`, `scalloped`, `neon-ring`) with directional eyes, dashed/wavy-mouth vulnerable ghosts, translucent ring + floating eyes for `'returning'` ghosts, reduced-opacity `'cooldown'` ghosts, and centered `PAUSED`, `LEVEL CLEAR`, and `GAME OVER` overlays.
 
-### Web Audio Synthesizer (`src/audio.js`)
+### Web Audio Synthesizer & Lifecycle (`src/audio.js`)
 
-- Lazily initializes `window.AudioContext || window.webkitAudioContext` on first user interaction (`audio.unlock()`) to respect browser autoplay policies without external audio files.
-- Routes short oscillator envelopes through separate `sfxGain` (`soundEnabled` / `soundVolume`) and `musicGain` (`musicEnabled` / `musicVolume`) buses, differentiating `playStandardPill()` blips, `playSpecialPill()` chimes, and an optional procedural Web Audio background music loop during active unpaused gameplay.
-- **HUD Controls & Settings Modal:** The HUD includes a live SFX toggle (`#btn-sound-toggle`), SFX volume slider (`#hud-volume`), Restart button (`#btn-restart`, with optional `#restart-confirm-modal` when `confirmRestart` is enabled), Fullscreen button (`#btn-fullscreen`), Help button (`#btn-help`), and `SETTINGS` button (`#btn-prefs`). The Settings modal (`#prefs-modal`, `min(94vw, 560px)`) organizes controls into four accessible tabs (`APPEARANCE`, `ACCESSIBILITY`, `AUDIO & GAMEPLAY`, `CONTROLS`) with independent `RESET THEME`, `RESET GAMEPLAY`, and `RESET KEYS` actions, `EXPORT` / `IMPORT` JSON backup, and `RESET TO DEFAULT` (without clearing `nmc_high_score`).
+- Lazily initializes `window.AudioContext || window.webkitAudioContext` (in `try/catch`) on first user interaction (`audio.unlock()`), recreating `closed` contexts and listening to `statechange` to resync gain and music state.
+- Routes short oscillator envelopes through separate `sfxGain` (`soundEnabled` / `soundVolume`) and `musicGain` (`musicEnabled` / `musicVolume`) buses, differentiating `playStandardPill()` blips, `playSpecialPill()` chimes (guarded by `ctx.state === 'running'`), and an optional procedural `MUSIC_NOTES_HZ` loop during active unpaused gameplay.
+- Exposes `suspend()` (called on `visibilitychange`/`pagehide`), `resume()`, and `destroy()` (called during `cleanup()`).
+- **HUD Controls & Settings Modal:** The HUD includes a live SFX toggle (`#btn-sound-toggle`), SFX volume slider (`#hud-volume`), Statistics (`#btn-stats`), Fullscreen (`#btn-fullscreen`), Help (`#btn-help`), Restart (`#btn-restart`, with optional `#restart-confirm-modal`), and `SETTINGS` (`#btn-prefs`). The Settings modal (`#prefs-modal`, `min(94vw, 560px)`) organizes controls into four accessible tabs (`APPEARANCE`, `ACCESSIBILITY`, `AUDIO & GAMEPLAY`, `CONTROLS`) with independent `RESET THEME`, `RESET GAMEPLAY`, and `RESET KEYS` actions, `EXPORT` / `IMPORT` JSON backup, and `RESET TO DEFAULT` (without clearing `nmc_high_score` or `nmc_stats`).
 
-### Theme Engine (`src/theme.js`)
+### Theme Engine (`src/theme.js`, `src/theme-preview.js`)
 
-- Persisted alongside preferences in `localStorage` (`nmc_settings`).
+- Persisted alongside preferences in `localStorage` (`nmc_settings`) and previewed in isolation via `draftThemeState` and `renderThemePreview()` while `#prefs-modal` is open.
 - Defaults to `System` (`prefers-color-scheme`) with `Classic` pure Black (`#000000`) in Dark mode and pure White (`#ffffff`) in Light mode.
 - Curated presets (`classic`, `midnight-paper`, `slate-ivory`) and `custom` background/text/accent pickers derive `surface`, `border`, `muted`, `accent`, `buttonText`, `gridLine`, `pillStandard`, `overlayBg`, and `backdrop`. Custom accent updates both UI `--cyan` and in-game Hero / Power Pill colors.
 - Supports independent Maze Wall color (`Auto (Per-Level)` cycling or `Custom` color override), unified Color Palette presets (`Classic Neon`, `Pastel`, `High Contrast`, `Colorblind-Safe`) across ghosts, special pills, and HUD semantic colors (`--hud-yellow`, `--hud-green`, `--hud-blue`, `--hud-red`), Glow intensity (`Off`, `Low`, `Medium`, `High`), Animation mode (`System (Auto)` respecting OS `prefers-reduced-motion: reduce)` plus explicit `Full` / `Reduced` overrides), and HUD & UI scale (`Small (90%)`, `Normal (100%)`, `Large (115%)`, `Extra Large (130%)`).
@@ -141,7 +145,7 @@ At every tile center, each active ghost queries `maze.getValidDirections(tileX, 
 
 ## 7. Persistence & Privacy Boundary (`src/storage.js`)
 
-- **High Score Cookie (`nmc_high_score`) & Settings `localStorage` (`nmc_settings`):** High score is persisted in `document.cookie` (`STORAGE.HIGH_SCORE_COOKIE`). Player preferences (`prefs`) and theme state (`theme`) are persisted in `window.localStorage` under `nmc_settings` (`STORAGE.SETTINGS_KEY`) via `loadSettings()` / `saveSettings()`, validated/sanitized on load via `sanitizePrefs()`, and saved on Apply and live HUD audio changes. Tutorial state is stored in `nmc_tutorial_seen`.
+- **High Score Cookie (`nmc_high_score`) & `localStorage` (`nmc_settings`, `nmc_tutorial_seen`, `nmc_stats`):** High score is persisted in `document.cookie` (`STORAGE.HIGH_SCORE_COOKIE`). Player preferences (`prefs`) and theme state (`theme`) are persisted in `window.localStorage` under `nmc_settings` (`STORAGE.SETTINGS_KEY`, schema `v2`) via `loadSettings()` / `saveSettings()` with `migrateSettingsPayload()` (supporting legacy `v0` flat and `v1` payloads) and `sanitizePrefs()`. Tutorial state is stored in `nmc_tutorial_seen`, and lifetime gameplay statistics (`gamesPlayed`, `bestLevel`, `ghostsCaught`, `pillsCollected`, `levelsCleared`) are persisted in `nmc_stats` (`STORAGE.STATS_KEY`, schema `v1`) via `loadStats()`, `saveStats()`, and `clearStats()`.
 - **Dynamic Cookie Attributes:**
   - `path=<base-path>`: Derived from `location.pathname` so GitHub Pages project sites (`/neon-maze-chase/`) scope the cookie to the repository subpath rather than leaking across `<user>.github.io`.
   - `max-age=31536000` (`STORAGE.COOKIE_MAX_AGE_SEC`, 1 year).
@@ -216,7 +220,7 @@ At every tile center, each active ghost queries `maze.getValidDirections(tileX, 
 - **Quick Restart Confirmation & Gameplay Reset (`index.html`, `src/main.js`):** Adds `confirmRestart` (`#restart-confirm-modal` when enabled and a run is active) and `#btn-gameplay-reset` (`RESET GAMEPLAY` in `AUDIO & GAMEPLAY`) without affecting appearance or controls.
 - **Export / Import Settings (`index.html`, `src/main.js`):** Exports active `{ version: 1, prefs, theme }` as `neon-maze-chase-settings.json` and imports validated JSON files into the Settings preview draft.
 
-## 15. Accessibility, Input Ownership & Resilience (v1.9.1)
+## 16. Accessibility, Input Ownership & Resilience (v1.9.1)
 
 - **Keyboard Input Ownership (`src/input.js`, `src/main.js`):** `shouldYieldKeyToFocusedControl(target, key)` ensures focused buttons/switches/links own `Enter`/`Space`, range sliders (`#hud-volume`, modal sliders) own Arrow/Home/End/Page keys, tabs own tab-navigation keys, and text/number/color/select inputs own typing—while preserving gameplay movement and non-conflicting shortcuts when a HUD button retains focus.
 - **Modal Accessibility (`src/main.js`, `styles/main.css`):** `prepareModalOpen()`, `finalizeModalClose()`, and `trapModalTab()` manage initial focus entry, `Tab`/`Shift+Tab` focus trapping, `inert` background prevention on `.game-shell`, `Escape` closing, and focus restoration across all four modals (`#prefs-modal`, `#help-modal`, `#tutorial-modal`, `#restart-confirm-modal`).
@@ -224,7 +228,7 @@ At every tile center, each active ghost queries `maze.getValidDirections(tileX, 
 - **Shared Theme Preview & Reduced Motion (`src/theme.js`, `src/theme-preview.js`, `src/renderer.js`):** `resolveWallTheme()` is shared between `renderer.js` and `theme-preview.js`, and `reducedMotion` disables 10Hz/12Hz strobe flickering on expiring special pills, warning-state ghosts, and the HUD Overdrive bar.
 - **Viewport, Visibility & Storage Resilience (`src/main.js`, `src/audio.js`, `src/storage.js`):** Handles `visibilitychange` (auto-pausing active runs and suspending/resuming Web Audio), `orientationchange` and `fullscreenchange` canvas resizes, `try/catch` guards around `AudioContext` and `document.cookie`, `#RRGGBB` validation in `cloneThemeState()`, and `migrateSettingsPayload()` for schema compatibility.
 
-## 16. Reliability, Performance & Usability (v1.10.0)
+## 17. Reliability, Performance & Usability (v1.10.0)
 
 - **Tab Visibility & Audio Recovery (`src/main.js`, `src/audio.js`):** `visibilitychange` and `pagehide` pause active runs, render the `PAUSED` overlay immediately, reset `lastTimestamp`, and suspend Web Audio without auto-resuming on return. `createAudioEngine()` recreates `closed` contexts, listens to `statechange` to resync gain/music, guards `playStandardPill()`/`playSpecialPill()` against `suspended` queuing bursts, and exposes `destroy()`.
 - **Storage Failure Handling & Schema v2 Migration (`src/config.js`, `src/storage.js`, `src/main.js`):** `STORAGE.SETTINGS_SCHEMA_VERSION = 2` migrates `v0` flat and `v1` payloads (including legacy `uiScale` `1.1->1.15` and `1.25->1.3`), rejects arbitrary non-settings JSON and unsupported future versions with clear status messages, and surfaces `localStorage` write errors via `#prefs-status` and `#game-announcer`.
@@ -232,9 +236,10 @@ At every tile center, each active ghost queries `maze.getValidDirections(tileX, 
 - **Settings UX & Mobile D-Pad (`index.html`, `styles/main.css`, `src/main.js`):** Added `#prefs-unsaved-badge` (`UNSAVED CHANGES`) and `data-dirty` Apply state, concise `.pref-desc` descriptions on advanced/non-obvious settings, and `50×48px` (`8px` gap) portrait / `46×44px` (`6px` gap) landscape D-pad targets.
 - **Offscreen Maze Layer Caching (`src/renderer.js`):** Caches static background, grid, and maze walls (including `high` glow `shadowBlur`) to an offscreen canvas invalidated only on maze/size/theme/glow changes, and hoists `hexToRgba()` out of pill render loops.
 
-## 17. P3 Enhancements (v2.0.0)
+## 18. P3 Enhancements (v2.0.0) & Screen-Reader Gameplay Cues
 
 - **Accessibility Presets (`src/config.js`, `src/main.js`, `index.html`):** `ACCESSIBILITY_PRESETS` (`standard`, `high-contrast`, `colorblind`, `reduced-motion`) coordinate `ghostPalette`, `glowIntensity`, `animationMode`, `uiScale`, and `pillVisibility` without overriding user theme colors. `detectMatchingAccessibilityPreset()` auto-detects `custom` when any individual setting is modified, and integrates with Draft, Apply, Cancel, Reset, Export/Import, and `localStorage` persistence.
 - **Game Statistics (`src/storage.js`, `src/main.js`, `index.html`, `styles/main.css`):** `nmc_stats` (`STORAGE.STATS_KEY`) persists validated non-negative integer lifetime counters (`gamesPlayed`, `bestLevel`, `ghostsCaught`, `pillsCollected`, `levelsCleared`) via `loadStats()`, `saveStats()`, and `clearStats()`, alongside per-run `state.sessionStats` displayed in `#stats-modal` (`#btn-stats`).
 - **Control-Layout Options (`src/config.js`, `src/main.js`, `styles/main.css`, `index.html`):** Adds `dpadPosition` (`center`, `left`, `right`) and `dpadSize` (`compact`, `standard`, `large`) via `data-dpad-pos` and `data-dpad-size` on `#touch-dpad` while preserving existing keyboard remapping, swipe sensitivity, and gamepad support.
 - **Ghost Styles (`src/config.js`, `src/renderer.js`, `src/theme-preview.js`, `src/main.js`, `index.html`):** `GHOST_STYLES` (`classic`, `scalloped`, `neon-ring`) renders cosmetic ghost silhouettes via shared `drawGhostShape()` in both the main renderer and Settings live preview, preserving `ghostPalette`, non-color vulnerable cues, and identical collision/AI behavior.
+- **Screen-Reader Gameplay Cues (`src/sr-feedback.js`, `src/main.js`, `index.html`):** `buildCanvasStatusText()` enriches `#canvas-status` with open exits and nearby ghost threat summaries, while `createScreenReaderFeedback()` emits throttled intersection, blocked-turn, threat (`Caution:`/`Danger:`), and nearby vulnerable ghost announcements to `#game-announcer` when `prefs.screenReaderCues` (`#pref-screen-reader-cues`, default `true`) is enabled.
