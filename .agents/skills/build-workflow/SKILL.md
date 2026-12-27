@@ -34,6 +34,14 @@ Execute every phase and feature strictly in this order using an isolated **Git w
 
 ## 4. Commit + PR
 
+- **Run CI lint checks before committing/pushing** from the worktree root (`.worktrees/<slug>`) using an external temp prefix so `node_modules` and lockfiles are never created inside the repo:
+  - Install ephemeral linters once if missing (mirrors `.github/workflows/ci.yml`):
+    - Windows PowerShell: `npm install --prefix "$env:TEMP\nmc-linters" --no-save eslint html-validate stylelint stylelint-config-standard`
+  - Run all three linters against the worktree files and fix any errors before committing:
+    - JavaScript: `& "$env:TEMP\nmc-linters\node_modules\.bin\eslint.cmd" "src/**/*.js"`
+    - HTML: `& "$env:TEMP\nmc-linters\node_modules\.bin\html-validate.cmd" index.html`
+    - CSS: `& "$env:TEMP\nmc-linters\node_modules\.bin\stylelint.cmd" "styles/**/*.css" --config-basedir "$env:TEMP\nmc-linters\node_modules"`
+  - Confirm `git -C .worktrees/<slug> status` is clean of any `node_modules` or `package*.json` artifacts.
 - If the locked plan specifies `Release Required: Yes` (or the PR should publish a new release and deploy to GitHub Pages), bump `VERSION` (SemVer `X.Y.Z`) and add a matching `## [X.Y.Z]` section in `CHANGELOG.md` before opening the PR. GitHub Pages deploys from `.github/workflows/release.yml` only when a PR merged to `main` creates a new version tag.
 - Commit changes on the feature branch and push to `origin` (using `git -C .worktrees/<slug>` if running from the main repo root).
 - **Never** open a PR with an empty body or rely on `gh pr create --fill` alone without a structured description.
@@ -61,7 +69,7 @@ Implementation approach.
   1. Assess every review comment/finding before acting: determine if it causes a real issue, regression, security bug, or spec violation.
   2. Ask the user's preference if a finding would alter game behavior or the locked plan.
   3. Explore the codebase to find the simplest path if a fix is needed.
-  4. Implement the simplest path to fix (or revert and fix cleanly on regression — never stack fix-on-fix commits).
+  4. Implement the simplest path to fix (or revert and fix cleanly on regression — never stack fix-on-fix commits). Re-run the Step 4 lint checks before pushing any review-fix commit.
   5. Always reply to every review comment (explaining the fix or why no change was made) and resolve all inline review threads.
 
 ## 6. Post-Copilot Browser Smoke Test
