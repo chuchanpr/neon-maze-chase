@@ -82,6 +82,29 @@ export const THEME_PRESETS = Object.freeze({
   }),
 });
 
+function isValidHexColor(value) {
+  return typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value.trim());
+}
+
+function sanitizeHexColor(value, fallback) {
+  return isValidHexColor(value) ? value.trim() : fallback;
+}
+
+export function resolveWallTheme(level, theme, glowFactor, levelThemes) {
+  const base =
+    theme?.wallColorMode === 'custom' && theme.wallStroke
+      ? { wallStroke: theme.wallStroke, wallGlow: theme.wallGlow }
+      : levelThemes[(Math.max(1, level) - 1) % levelThemes.length];
+
+  if (glowFactor === 0) {
+    return { wallStroke: base.wallStroke, wallGlow: null };
+  }
+  return {
+    wallStroke: base.wallStroke,
+    wallGlow: hexToRgba(base.wallStroke, Math.min(0.45, 0.25 * glowFactor)),
+  };
+}
+
 function parseHexRgb(hex) {
   if (typeof hex !== 'string') return { r: 0, g: 0, b: 0 };
   const clean = hex.trim().replace(/^#/, '');
@@ -215,18 +238,26 @@ export function createDefaultThemeState() {
 
 export function cloneThemeState(source) {
   const base = createDefaultThemeState();
-  if (!source) return base;
+  if (!source || typeof source !== 'object' || Array.isArray(source)) return base;
   return {
     mode: source.mode === 'dark' || source.mode === 'light' ? source.mode : 'system',
     preset: source.preset === 'custom' || THEME_PRESETS[source.preset] ? source.preset : 'classic',
     wallColorMode: source.wallColorMode === 'custom' ? 'custom' : 'auto',
     wallCustomColor: {
-      dark: source.wallCustomColor?.dark || base.wallCustomColor.dark,
-      light: source.wallCustomColor?.light || base.wallCustomColor.light,
+      dark: sanitizeHexColor(source.wallCustomColor?.dark, base.wallCustomColor.dark),
+      light: sanitizeHexColor(source.wallCustomColor?.light, base.wallCustomColor.light),
     },
     customColors: {
-      dark: { ...base.customColors.dark, ...source.customColors?.dark },
-      light: { ...base.customColors.light, ...source.customColors?.light },
+      dark: {
+        bg: sanitizeHexColor(source.customColors?.dark?.bg, base.customColors.dark.bg),
+        text: sanitizeHexColor(source.customColors?.dark?.text, base.customColors.dark.text),
+        accent: sanitizeHexColor(source.customColors?.dark?.accent, base.customColors.dark.accent),
+      },
+      light: {
+        bg: sanitizeHexColor(source.customColors?.light?.bg, base.customColors.light.bg),
+        text: sanitizeHexColor(source.customColors?.light?.text, base.customColors.light.text),
+        accent: sanitizeHexColor(source.customColors?.light?.accent, base.customColors.light.accent),
+      },
     },
   };
 }

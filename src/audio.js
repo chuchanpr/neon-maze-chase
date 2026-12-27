@@ -29,16 +29,21 @@ export function createAudioEngine({
   function ensureContext() {
     if (!AudioCtx) return null;
     if (!ctx) {
-      ctx = new AudioCtx();
-      sfxGain = ctx.createGain();
-      sfxGain.gain.setValueAtTime(isEnabled ? level : 0, ctx.currentTime);
-      sfxGain.connect(ctx.destination);
+      try {
+        ctx = new AudioCtx();
+        sfxGain = ctx.createGain();
+        sfxGain.gain.setValueAtTime(isEnabled ? level : 0, ctx.currentTime);
+        sfxGain.connect(ctx.destination);
 
-      musicGain = ctx.createGain();
-      musicGain.gain.setValueAtTime(isMusicEnabled ? musicLevel : 0, ctx.currentTime);
-      musicGain.connect(ctx.destination);
+        musicGain = ctx.createGain();
+        musicGain.gain.setValueAtTime(isMusicEnabled ? musicLevel : 0, ctx.currentTime);
+        musicGain.connect(ctx.destination);
+      } catch {
+        ctx = null;
+        return null;
+      }
     }
-    if (ctx.state === 'suspended') {
+    if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
       ctx.resume().catch(() => {});
     }
     return ctx;
@@ -138,6 +143,20 @@ export function createAudioEngine({
     syncMusicLoop();
   }
 
+  function suspend() {
+    stopMusicLoop();
+    if (ctx && ctx.state === 'running') {
+      ctx.suspend().catch(() => {});
+    }
+  }
+
+  function resume() {
+    if (ctx && (ctx.state === 'suspended' || ctx.state === 'interrupted')) {
+      ctx.resume().catch(() => {});
+    }
+    syncMusicLoop();
+  }
+
   function playStandardPill() {
     if (!isEnabled || level <= 0) return;
     const audioCtx = ensureContext();
@@ -161,6 +180,8 @@ export function createAudioEngine({
     setMusicVolume,
     setMusicPlaying,
     unlock,
+    suspend,
+    resume,
     playStandardPill,
     playSpecialPill,
   };

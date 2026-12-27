@@ -1,6 +1,6 @@
 import { COLORS, GLOW_LEVELS, TIMINGS } from './config.js';
 import { PILL, TILE } from './maze.js';
-import { hexToRgba } from './theme.js';
+import { hexToRgba, resolveWallTheme } from './theme.js';
 
 function renderGrid(ctx, width, height, cell, cols, rows, theme) {
   ctx.strokeStyle = theme.gridLine;
@@ -23,23 +23,8 @@ function getGlowFactor(glowIntensity) {
   return GLOW_LEVELS[glowIntensity] ?? GLOW_LEVELS.medium;
 }
 
-function resolveWallTheme(maze, theme, glowFactor) {
-  const base =
-    theme?.wallColorMode === 'custom' && theme.wallStroke
-      ? { wallStroke: theme.wallStroke, wallGlow: theme.wallGlow }
-      : COLORS.LEVEL_THEMES[(maze.level - 1) % COLORS.LEVEL_THEMES.length];
-
-  if (glowFactor === 0) {
-    return { wallStroke: base.wallStroke, wallGlow: null };
-  }
-  return {
-    wallStroke: base.wallStroke,
-    wallGlow: hexToRgba(base.wallStroke, Math.min(0.45, 0.25 * glowFactor)),
-  };
-}
-
 function renderMaze(ctx, maze, cell, theme, glowFactor) {
-  const wallTheme = resolveWallTheme(maze, theme, glowFactor);
+  const wallTheme = resolveWallTheme(maze.level, theme, glowFactor, COLORS.LEVEL_THEMES);
 
   ctx.save();
   if (glowFactor > 1) {
@@ -118,7 +103,8 @@ function drawStar(ctx, cx, cy, outerR, innerR) {
   ctx.closePath();
 }
 
-function isSpecialExpiring(remainingMs, elapsedSec) {
+function isSpecialExpiring(remainingMs, elapsedSec, reducedMotion = false) {
+  if (reducedMotion) return false;
   return (
     remainingMs > 0 &&
     remainingMs <= TIMINGS.SPECIAL_PILL_WARNING_MS &&
@@ -196,7 +182,7 @@ function renderPills(
         ctx.fill();
         ctx.stroke();
       } else if (pill === PILL.STAR) {
-        if (isSpecialExpiring(specialPills?.starRemainingMs ?? 0, elapsedSec)) continue;
+        if (isSpecialExpiring(specialPills?.starRemainingMs ?? 0, elapsedSec, reducedMotion)) continue;
         const outerR = Math.max(5, cell * 0.34 * pulse * pillScale);
         ctx.fillStyle = starColor;
         ctx.strokeStyle = theme.text;
@@ -205,7 +191,7 @@ function renderPills(
         ctx.fill();
         ctx.stroke();
       } else if (pill === PILL.LIFE) {
-        if (isSpecialExpiring(specialPills?.lifeRemainingMs ?? 0, elapsedSec)) continue;
+        if (isSpecialExpiring(specialPills?.lifeRemainingMs ?? 0, elapsedSec, reducedMotion)) continue;
         const r = Math.max(6, cell * 0.34 * pulse * pillScale);
         ctx.fillStyle = hexToRgba(lifeColor, 0.2);
         ctx.strokeStyle = lifeColor;
@@ -221,7 +207,7 @@ function renderPills(
         ctx.font = `700 ${Math.max(8, Math.round(cell * 0.34))}px ${fontFamily}`;
         ctx.fillText('+1', cx, cy + 0.5);
       } else if (pill === PILL.SLOWDOWN) {
-        if (isSpecialExpiring(specialPills?.slowdownRemainingMs ?? 0, elapsedSec)) continue;
+        if (isSpecialExpiring(specialPills?.slowdownRemainingMs ?? 0, elapsedSec, reducedMotion)) continue;
         const r = Math.max(6, cell * 0.34 * pulse * pillScale);
         ctx.fillStyle = hexToRgba(slowdownColor, 0.2);
         ctx.strokeStyle = slowdownColor;
@@ -348,7 +334,7 @@ function renderGhosts(
   reducedMotion
 ) {
   const isWarning = overdriveMs > 0 && overdriveMs <= TIMINGS.POWER_PILL_WARNING_MS;
-  const flickerAlt = isWarning && Math.floor(elapsedSec * 12) % 2 === 1;
+  const flickerAlt = !reducedMotion && isWarning && Math.floor(elapsedSec * 12) % 2 === 1;
   const vulnerableColor = ghostPalette?.vulnerable ?? COLORS.GHOST_VULNERABLE;
 
   for (const ghost of ghosts) {
@@ -554,7 +540,7 @@ export function createRenderer(ctx) {
           fontFamily
         );
       }
-      renderHero(ctx, state.hero, cell, state.elapsedSec, 0, true, false);
+      renderHero(ctx, state.hero, cell, state.elapsedSec, 0, true, false, theme, glowFactor, reducedMotion);
     }
   }
 

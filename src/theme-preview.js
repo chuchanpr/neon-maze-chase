@@ -1,5 +1,5 @@
 import { COLORS, GLOW_LEVELS } from './config.js';
-import { hexToRgba } from './theme.js';
+import { hexToRgba, resolveWallTheme } from './theme.js';
 
 const PREVIEW_GRID = Object.freeze([
   [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
@@ -27,7 +27,11 @@ const POWER_PILLS = Object.freeze([
   [7, 3],
 ]);
 
-export function renderThemePreview(canvas, theme, { glowIntensity = 'medium', ghostPalette = null } = {}) {
+export function renderThemePreview(
+  canvas,
+  theme,
+  { glowIntensity = 'medium', ghostPalette = null, level = 1 } = {}
+) {
   if (!canvas || !theme) return;
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
@@ -71,26 +75,28 @@ export function renderThemePreview(canvas, theme, { glowIntensity = 'medium', gh
 
   const glowFactor = GLOW_LEVELS[glowIntensity] ?? GLOW_LEVELS.medium;
   const accent = theme.accent || COLORS.HERO;
-  const wallStroke =
-    theme.wallColorMode === 'custom' && theme.wallStroke
-      ? theme.wallStroke
-      : COLORS.LEVEL_THEMES[0].wallStroke;
-  const wallGlow = glowFactor > 0 ? hexToRgba(wallStroke, Math.min(0.45, 0.25 * glowFactor)) : null;
+  const wallTheme = resolveWallTheme(level, theme, glowFactor, COLORS.LEVEL_THEMES);
 
+  ctx.save();
+  if (glowFactor > 1) {
+    ctx.shadowColor = wallTheme.wallStroke;
+    ctx.shadowBlur = 6;
+  }
   for (let y = 0; y < rows; y += 1) {
     for (let x = 0; x < cols; x += 1) {
       if (PREVIEW_GRID[y][x] !== 1) continue;
       const px = offsetX + x * cell;
       const py = offsetY + y * cell;
-      if (wallGlow) {
-        ctx.fillStyle = wallGlow;
+      if (wallTheme.wallGlow) {
+        ctx.fillStyle = wallTheme.wallGlow;
         ctx.fillRect(px + 1, py + 1, cell - 2, cell - 2);
       }
-      ctx.strokeStyle = wallStroke;
+      ctx.strokeStyle = wallTheme.wallStroke;
       ctx.lineWidth = 1.5;
       ctx.strokeRect(px + 2, py + 2, cell - 4, cell - 4);
     }
   }
+  ctx.restore();
 
   ctx.fillStyle = theme.pillStandard;
   for (const [x, y] of STANDARD_PILLS) {
@@ -127,12 +133,18 @@ export function renderThemePreview(canvas, theme, { glowIntensity = 'medium', gh
   const heroX = offsetX + 6.5 * cell;
   const heroY = offsetY + 1.5 * cell;
   const heroR = Math.max(4, cell * 0.34);
+  ctx.save();
+  if (glowFactor > 1) {
+    ctx.shadowColor = accent;
+    ctx.shadowBlur = 8;
+  }
   ctx.fillStyle = accent;
   ctx.beginPath();
   ctx.moveTo(heroX, heroY);
   ctx.arc(heroX, heroY, heroR, 0.32, Math.PI * 2 - 0.32);
   ctx.closePath();
   ctx.fill();
+  ctx.restore();
 
   // Ghost (Cipher) at (3, 2)
   const ghostX = offsetX + 3.5 * cell;
