@@ -23,6 +23,9 @@ import {
   saveHighScore,
 } from './storage.js';
 import {
+  THEME_PRESETS,
+  cloneThemeState,
+  createDefaultThemeState,
   createThemeManager,
   evaluateThemeContrast,
   suggestAccessibleTextColor,
@@ -100,6 +103,7 @@ const prefsUi = {
   contrastList: document.getElementById('pref-contrast-list'),
   contrastSuggestBtn: document.getElementById('btn-contrast-suggest'),
   themeResetBtn: document.getElementById('btn-theme-reset'),
+  themePreview: document.querySelector('.theme-preview'),
   themePreviewCanvas: document.getElementById('theme-preview-canvas'),
   clearBtn: document.getElementById('btn-clear-high-score'),
   status: document.getElementById('prefs-status'),
@@ -248,16 +252,43 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 
 let wasPausedBeforeModal = false;
 let tutorialStep = 1;
+let draftThemeState = null;
+let draftPrefs = null;
+
+function getDraftActiveScheme() {
+  const mode = draftThemeState?.mode ?? themeManager.getState().mode;
+  return themeManager.getActiveScheme(mode);
+}
+
+function getDraftResolvedTheme() {
+  return draftThemeState ? themeManager.resolveForState(draftThemeState) : state.theme;
+}
+
+function getDraftGhostPalette() {
+  const key = draftPrefs?.ghostPalette ?? prefs.ghostPalette;
+  return GHOST_PALETTES[key] ?? GHOST_PALETTES.classic;
+}
+
+function getDraftGlowIntensity() {
+  const level = draftPrefs?.glowIntensity ?? prefs.glowIntensity;
+  return Object.hasOwn(GLOW_LEVELS, level) ? level : 'medium';
+}
+
+function getDraftFontStack() {
+  const key = draftPrefs?.fontFamily ?? prefs.fontFamily;
+  return FONT_PRESETS[key] ?? FONT_PRESETS.monospace;
+}
 
 function updateContrastStatus() {
-  if (!state.theme || !prefsUi.contrastStatus || !prefsUi.contrastBadge) return;
+  const resolved = getDraftResolvedTheme();
+  if (!resolved || !prefsUi.contrastStatus || !prefsUi.contrastBadge) return;
   const wallStroke =
-    state.theme.wallColorMode === 'custom' && state.theme.wallStroke
-      ? state.theme.wallStroke
+    resolved.wallColorMode === 'custom' && resolved.wallStroke
+      ? resolved.wallStroke
       : COLORS.LEVEL_THEMES[0].wallStroke;
-  const report = evaluateThemeContrast(state.theme, {
+  const report = evaluateThemeContrast(resolved, {
     wallStroke,
-    ghostPalette: state.ghostPalette,
+    ghostPalette: getDraftGhostPalette(),
   });
   const mainItem = report.items.find((item) => item.id === 'mainText');
   const failingCount = report.items.filter((item) => !item.pass).length;
@@ -291,7 +322,7 @@ function updateContrastStatus() {
       prefsUi.contrastSuggestBtn.hidden = true;
       delete prefsUi.contrastSuggestBtn.dataset.suggested;
     } else {
-      const suggested = suggestAccessibleTextColor(state.theme.bg);
+      const suggested = suggestAccessibleTextColor(resolved.bg);
       prefsUi.contrastSuggestBtn.dataset.suggested = suggested;
       prefsUi.contrastSuggestBtn.textContent = `USE ${suggested.toUpperCase()}`;
       prefsUi.contrastSuggestBtn.hidden = false;
@@ -300,8 +331,9 @@ function updateContrastStatus() {
 }
 
 function syncThemeInputs() {
-  const themeState = themeManager.getState();
-  const activeColors = themeState.customColors[themeState.activeScheme];
+  const themeState = draftThemeState ?? themeManager.getState();
+  const activeScheme = themeManager.getActiveScheme(themeState.mode);
+  const activeColors = themeState.customColors[activeScheme];
   if (prefsUi.themeModeSelect) prefsUi.themeModeSelect.value = themeState.mode;
   if (prefsUi.themePresetSelect) prefsUi.themePresetSelect.value = themeState.preset;
   if (prefsUi.colorBgInput) prefsUi.colorBgInput.value = activeColors.bg;
@@ -309,7 +341,7 @@ function syncThemeInputs() {
   if (prefsUi.colorAccentInput) prefsUi.colorAccentInput.value = activeColors.accent;
   if (prefsUi.wallModeSelect) prefsUi.wallModeSelect.value = themeState.wallColorMode;
   if (prefsUi.colorWallInput) {
-    prefsUi.colorWallInput.value = themeState.wallCustomColor[themeState.activeScheme];
+    prefsUi.colorWallInput.value = themeState.wallCustomColor[activeScheme];
     prefsUi.colorWallInput.hidden = themeState.wallColorMode !== 'custom';
   }
   updateContrastStatus();
@@ -317,17 +349,33 @@ function syncThemeInputs() {
 
 function updateThemePreview() {
   if (!isPrefsOpen() || !prefsUi.themePreviewCanvas) return;
-  renderThemePreview(prefsUi.themePreviewCanvas, state.theme, {
-    glowIntensity: state.glowIntensity,
-    ghostPalette: state.ghostPalette,
+  const draftTheme = getDraftResolvedTheme();
+  const draftGlow = getDraftGlowIntensity();
+  if (prefsUi.themePreview && draftTheme) {
+    const previewStyle = prefsUi.themePreview.style;
+    previewStyle.setProperty('--bg', draftTheme.bg);
+    previewStyle.setProperty('--surface', draftTheme.surface);
+    previewStyle.setProperty('--border', draftTheme.border);
+    previewStyle.setProperty('--text', draftTheme.text);
+    previewStyle.setProperty('--muted', draftTheme.muted);
+    previewStyle.setProperty('--cyan', draftTheme.accent);
+    previewStyle.setProperty('--btn-text', draftTheme.buttonText);
+    previewStyle.setProperty('--font-family', getDraftFontStack());
+    prefsUi.themePreview.dataset.glow = draftGlow;
+  }
+  renderThemePreview(prefsUi.themePreviewCanvas, draftTheme, {
+    glowIntensity: draftGlow,
+    ghostPalette: getDraftGhostPalette(),
   });
 }
 
 const themeManager = createThemeManager({
   onChange: (resolved) => {
     state.theme = resolved;
-    syncThemeInputs();
-    updateThemePreview();
+    if (isPrefsOpen()) {
+      syncThemeInputs();
+      updateThemePreview();
+    }
   },
 });
 state.theme = themeManager.apply();
@@ -850,9 +898,10 @@ function syncCustomGridVisibility(isCustom) {
 }
 
 function syncPrefsModalInputs() {
+  const sourcePrefs = draftPrefs ?? prefs;
   const mobile = isMobileDevice();
-  if (mobile && !GRID.PRESETS.includes(prefs.gridSize)) {
-    prefs.gridSize = GRID.COLS;
+  if (mobile && !GRID.PRESETS.includes(sourcePrefs.gridSize)) {
+    sourcePrefs.gridSize = GRID.COLS;
   }
   if (prefsUi.gridCustomOption && prefsUi.gridSelect) {
     if (mobile) {
@@ -862,38 +911,82 @@ function syncPrefsModalInputs() {
     }
   }
 
-  const isPreset = GRID.PRESETS.includes(prefs.gridSize);
+  const isPreset = GRID.PRESETS.includes(sourcePrefs.gridSize);
   if (prefsUi.gridSelect) {
-    prefsUi.gridSelect.value = isPreset || mobile ? String(prefs.gridSize) : 'custom';
+    prefsUi.gridSelect.value = isPreset || mobile ? String(sourcePrefs.gridSize) : 'custom';
   }
   if (prefsUi.gridCustomInput) {
-    prefsUi.gridCustomInput.value = String(prefs.gridSize);
+    prefsUi.gridCustomInput.value = String(sourcePrefs.gridSize);
   }
   syncCustomGridVisibility(!mobile && !isPreset);
-  if (prefsUi.livesSelect) prefsUi.livesSelect.value = String(prefs.startingLives);
-  setToggleState(prefsUi.soundEnabled, prefs.soundEnabled);
-  const volumePct = Math.round(prefs.soundVolume * 100);
+  if (prefsUi.livesSelect) prefsUi.livesSelect.value = String(sourcePrefs.startingLives);
+  setToggleState(prefsUi.soundEnabled, sourcePrefs.soundEnabled);
+  const volumePct = Math.round(sourcePrefs.soundVolume * 100);
   if (prefsUi.soundVolume) prefsUi.soundVolume.value = String(volumePct);
   if (prefsUi.soundVolumeValue) prefsUi.soundVolumeValue.textContent = `${volumePct}%`;
-  setToggleState(prefsUi.immunityPill, prefs.immunityPillAffectsHouse);
-  setToggleState(prefsUi.heroHouseImmunity, prefs.heroHouseImmunity);
-  setToggleState(prefsUi.randomizePills, prefs.randomizePowerPills);
-  setToggleState(prefsUi.pauseLevelStartCheckbox, prefs.pauseAtLevelStart);
-  if (prefsUi.fontSelect) prefsUi.fontSelect.value = prefs.fontFamily;
-  if (prefsUi.ghostPaletteSelect) prefsUi.ghostPaletteSelect.value = prefs.ghostPalette;
-  if (prefsUi.glowSelect) prefsUi.glowSelect.value = prefs.glowIntensity;
-  if (prefsUi.animationSelect) prefsUi.animationSelect.value = prefs.animationMode;
-  if (prefsUi.uiScaleSelect) prefsUi.uiScaleSelect.value = String(prefs.uiScale);
+  setToggleState(prefsUi.immunityPill, sourcePrefs.immunityPillAffectsHouse);
+  setToggleState(prefsUi.heroHouseImmunity, sourcePrefs.heroHouseImmunity);
+  setToggleState(prefsUi.randomizePills, sourcePrefs.randomizePowerPills);
+  setToggleState(prefsUi.pauseLevelStartCheckbox, sourcePrefs.pauseAtLevelStart);
+  if (prefsUi.fontSelect) prefsUi.fontSelect.value = sourcePrefs.fontFamily;
+  if (prefsUi.ghostPaletteSelect) prefsUi.ghostPaletteSelect.value = sourcePrefs.ghostPalette;
+  if (prefsUi.glowSelect) prefsUi.glowSelect.value = sourcePrefs.glowIntensity;
+  if (prefsUi.animationSelect) prefsUi.animationSelect.value = sourcePrefs.animationMode;
+  if (prefsUi.uiScaleSelect) prefsUi.uiScaleSelect.value = String(sourcePrefs.uiScale);
   syncThemeInputs();
+  syncApplyButtonLabel();
+}
+
+function readDraftGridSize() {
+  if (!isMobileDevice() && prefsUi.gridSelect?.value === 'custom') {
+    const rawText = prefsUi.gridCustomInput?.value?.trim() ?? '';
+    const rawCustom = rawText !== '' ? Number(rawText) : NaN;
+    return normalizeOddSize(rawCustom, draftPrefs?.gridSize ?? prefs.gridSize);
+  }
+  const chosenGrid = Number(prefsUi.gridSelect?.value);
+  return GRID.PRESETS.includes(chosenGrid) ? chosenGrid : prefs.gridSize;
+}
+
+function readDraftStartingLives() {
+  const chosenLives = Number(prefsUi.livesSelect?.value);
+  if (
+    Number.isInteger(chosenLives) &&
+    chosenLives >= SCORING.MIN_LIVES &&
+    chosenLives <= SCORING.MAX_START_LIVES
+  ) {
+    return chosenLives;
+  }
+  return prefs.startingLives;
+}
+
+function doesDraftRequireRestart() {
+  if (!isPrefsOpen()) return false;
+  const nextGridSize = readDraftGridSize();
+  const nextLives = readDraftStartingLives();
+  const nextRandomize = prefsUi.randomizePills
+    ? getToggleState(prefsUi.randomizePills)
+    : prefs.randomizePowerPills;
+  return (
+    nextGridSize !== prefs.gridSize ||
+    nextLives !== prefs.startingLives ||
+    nextRandomize !== prefs.randomizePowerPills
+  );
+}
+
+function syncApplyButtonLabel() {
+  if (!prefsUi.applyBtn) return;
+  prefsUi.applyBtn.textContent = doesDraftRequireRestart() ? 'APPLY & RESTART' : 'APPLY SETTINGS';
 }
 
 function openPrefsModal() {
   if (!prefsUi.modal) return;
   wasPausedBeforeModal = state.paused;
   if (!state.gameOver) state.paused = true;
-  syncPrefsModalInputs();
+  draftThemeState = cloneThemeState(themeManager.getState());
+  draftPrefs = { ...prefs };
   if (prefsUi.status) prefsUi.status.textContent = '';
   prefsUi.modal.hidden = false;
+  syncPrefsModalInputs();
   updateThemePreview();
 }
 
@@ -902,14 +995,17 @@ function onGridSelectChange() {
   syncCustomGridVisibility(isCustom);
   if (isCustom && prefsUi.gridCustomInput) {
     if (!prefsUi.gridCustomInput.value) {
-      prefsUi.gridCustomInput.value = String(prefs.gridSize);
+      prefsUi.gridCustomInput.value = String(draftPrefs?.gridSize ?? prefs.gridSize);
     }
     prefsUi.gridCustomInput.focus();
   }
+  syncApplyButtonLabel();
 }
 
 function closePrefsModal() {
   if (!prefsUi.modal || prefsUi.modal.hidden) return;
+  draftThemeState = null;
+  draftPrefs = null;
   prefsUi.modal.hidden = true;
   if (!state.gameOver) state.paused = wasPausedBeforeModal;
 }
@@ -973,24 +1069,9 @@ function advanceTutorialStep() {
 }
 
 function applyPrefs() {
-  if (!isMobileDevice() && prefsUi.gridSelect?.value === 'custom') {
-    const rawText = prefsUi.gridCustomInput?.value?.trim() ?? '';
-    const rawCustom = rawText !== '' ? Number(rawText) : NaN;
-    prefs.gridSize = normalizeOddSize(rawCustom, prefs.gridSize);
-  } else {
-    const chosenGrid = Number(prefsUi.gridSelect?.value);
-    if (GRID.PRESETS.includes(chosenGrid)) {
-      prefs.gridSize = chosenGrid;
-    }
-  }
-  const chosenLives = Number(prefsUi.livesSelect?.value);
-  if (
-    Number.isInteger(chosenLives) &&
-    chosenLives >= SCORING.MIN_LIVES &&
-    chosenLives <= SCORING.MAX_START_LIVES
-  ) {
-    prefs.startingLives = chosenLives;
-  }
+  const needsRestart = doesDraftRequireRestart();
+  prefs.gridSize = readDraftGridSize();
+  prefs.startingLives = readDraftStartingLives();
   if (prefsUi.soundEnabled) {
     prefs.soundEnabled = getToggleState(prefsUi.soundEnabled);
     audio.setEnabled(prefs.soundEnabled);
@@ -1008,6 +1089,12 @@ function applyPrefs() {
   if (prefsUi.randomizePills) {
     prefs.randomizePowerPills = getToggleState(prefsUi.randomizePills);
   }
+  if (prefsUi.pauseLevelStartCheckbox) {
+    prefs.pauseAtLevelStart = getToggleState(prefsUi.pauseLevelStartCheckbox);
+  }
+  if (draftThemeState) {
+    themeManager.setState(draftThemeState);
+  }
   if (prefsUi.fontSelect) {
     applyFontFamily(prefsUi.fontSelect.value);
   }
@@ -1016,11 +1103,14 @@ function applyPrefs() {
   if (prefsUi.animationSelect) applyAnimationMode(prefsUi.animationSelect.value);
   if (prefsUi.uiScaleSelect) applyUiScale(prefsUi.uiScaleSelect.value);
   syncAudioUi();
-  if (prefsUi.pauseLevelStartCheckbox) {
-    prefs.pauseAtLevelStart = getToggleState(prefsUi.pauseLevelStartCheckbox);
-  }
+  draftThemeState = null;
+  draftPrefs = null;
   if (prefsUi.modal) prefsUi.modal.hidden = true;
-  restartGame();
+  if (needsRestart) {
+    restartGame();
+  } else if (!state.gameOver) {
+    state.paused = wasPausedBeforeModal;
+  }
 }
 
 function applyFontFamily(key) {
@@ -1028,15 +1118,12 @@ function applyFontFamily(key) {
   prefs.fontFamily = FONT_PRESETS[key] ? key : 'monospace';
   state.fontFamily = stack;
   document.documentElement.style.setProperty('--font-family', stack);
-  updateThemePreview();
 }
 
 function applyGhostPalette(key) {
   const palette = GHOST_PALETTES[key] ?? GHOST_PALETTES.classic;
   prefs.ghostPalette = GHOST_PALETTES[key] ? key : 'classic';
   state.ghostPalette = palette;
-  updateContrastStatus();
-  updateThemePreview();
 }
 
 function applyGlowIntensity(level) {
@@ -1044,7 +1131,6 @@ function applyGlowIntensity(level) {
   prefs.glowIntensity = valid;
   state.glowIntensity = valid;
   document.documentElement.dataset.glow = valid;
-  updateThemePreview();
 }
 
 function applyAnimationMode(mode) {
@@ -1063,68 +1149,98 @@ function applyUiScale(scaleVal) {
 }
 
 function resetThemeToDefault({ silent = false } = {}) {
-  applyFontFamily(DEFAULT_PREFS.fontFamily);
-  applyGhostPalette(DEFAULT_PREFS.ghostPalette);
-  applyGlowIntensity(DEFAULT_PREFS.glowIntensity);
-  applyAnimationMode(DEFAULT_PREFS.animationMode);
-  applyUiScale(DEFAULT_PREFS.uiScale);
-  if (prefsUi.fontSelect) prefsUi.fontSelect.value = prefs.fontFamily;
-  if (prefsUi.ghostPaletteSelect) prefsUi.ghostPaletteSelect.value = prefs.ghostPalette;
-  if (prefsUi.glowSelect) prefsUi.glowSelect.value = prefs.glowIntensity;
-  if (prefsUi.animationSelect) prefsUi.animationSelect.value = prefs.animationMode;
-  if (prefsUi.uiScaleSelect) prefsUi.uiScaleSelect.value = String(prefs.uiScale);
-  themeManager.resetCustomizations();
+  draftThemeState = createDefaultThemeState();
+  if (draftPrefs) {
+    draftPrefs.fontFamily = DEFAULT_PREFS.fontFamily;
+    draftPrefs.ghostPalette = DEFAULT_PREFS.ghostPalette;
+    draftPrefs.glowIntensity = DEFAULT_PREFS.glowIntensity;
+    draftPrefs.animationMode = DEFAULT_PREFS.animationMode;
+    draftPrefs.uiScale = DEFAULT_PREFS.uiScale;
+  }
+  if (prefsUi.fontSelect) prefsUi.fontSelect.value = DEFAULT_PREFS.fontFamily;
+  if (prefsUi.ghostPaletteSelect) prefsUi.ghostPaletteSelect.value = DEFAULT_PREFS.ghostPalette;
+  if (prefsUi.glowSelect) prefsUi.glowSelect.value = DEFAULT_PREFS.glowIntensity;
+  if (prefsUi.animationSelect) prefsUi.animationSelect.value = DEFAULT_PREFS.animationMode;
+  if (prefsUi.uiScaleSelect) prefsUi.uiScaleSelect.value = String(DEFAULT_PREFS.uiScale);
+  syncThemeInputs();
+  updateThemePreview();
   if (!silent && prefsUi.status) {
-    prefsUi.status.textContent = 'Theme reset to default';
+    prefsUi.status.textContent = 'Theme reset in preview (click Apply to save)';
   }
 }
 
 function resetPrefsToDefault() {
-  Object.assign(prefs, DEFAULT_PREFS);
-  audio.setEnabled(prefs.soundEnabled);
-  audio.setVolume(prefs.soundVolume);
+  draftPrefs = { ...DEFAULT_PREFS };
   resetThemeToDefault({ silent: true });
-  syncAudioUi();
   syncPrefsModalInputs();
-  if (prefsUi.status) prefsUi.status.textContent = 'Defaults restored (high score kept)';
+  updateThemePreview();
+  if (prefsUi.status) prefsUi.status.textContent = 'Defaults restored in preview (high score kept)';
 }
 
 function onFontFamilyChange() {
-  if (prefsUi.fontSelect) {
-    applyFontFamily(prefsUi.fontSelect.value);
+  if (draftPrefs && prefsUi.fontSelect) {
+    draftPrefs.fontFamily = prefsUi.fontSelect.value;
+    updateThemePreview();
   }
 }
 
 function onThemeModeChange() {
-  if (prefsUi.themeModeSelect) {
-    themeManager.setMode(prefsUi.themeModeSelect.value);
-  }
+  const mode = prefsUi.themeModeSelect?.value;
+  if (!draftThemeState || (mode !== 'system' && mode !== 'dark' && mode !== 'light')) return;
+  draftThemeState.mode = mode;
+  syncThemeInputs();
+  updateThemePreview();
 }
 
 function onThemePresetChange() {
-  if (prefsUi.themePresetSelect) {
-    themeManager.setPreset(prefsUi.themePresetSelect.value);
+  const preset = prefsUi.themePresetSelect?.value;
+  if (!draftThemeState || (preset !== 'custom' && !THEME_PRESETS[preset])) return;
+  draftThemeState.preset = preset;
+  if (preset !== 'custom') {
+    const entry = THEME_PRESETS[preset];
+    draftThemeState.customColors.dark = { bg: entry.dark.bg, text: entry.dark.text, accent: entry.dark.accent };
+    draftThemeState.customColors.light = { bg: entry.light.bg, text: entry.light.text, accent: entry.light.accent };
   }
+  syncThemeInputs();
+  updateThemePreview();
 }
 
 function onCustomColorInput() {
-  const scheme = themeManager.getState().activeScheme;
-  themeManager.setCustomColors(scheme, {
-    bg: prefsUi.colorBgInput?.value,
-    text: prefsUi.colorTextInput?.value,
-    accent: prefsUi.colorAccentInput?.value,
-  });
+  if (!draftThemeState) return;
+  const scheme = getDraftActiveScheme();
+  const bg = prefsUi.colorBgInput?.value;
+  const text = prefsUi.colorTextInput?.value;
+  const accent = prefsUi.colorAccentInput?.value;
+  if (bg || text) draftThemeState.preset = 'custom';
+  if (bg) draftThemeState.customColors[scheme].bg = bg;
+  if (text) draftThemeState.customColors[scheme].text = text;
+  if (accent) draftThemeState.customColors[scheme].accent = accent;
+  syncThemeInputs();
+  updateThemePreview();
 }
 
 function onWallColorChange() {
-  themeManager.setWallColor(prefsUi.wallModeSelect?.value, prefsUi.colorWallInput?.value);
+  if (!draftThemeState) return;
+  const mode = prefsUi.wallModeSelect?.value;
+  const color = prefsUi.colorWallInput?.value;
+  if (mode === 'auto' || mode === 'custom') {
+    draftThemeState.wallColorMode = mode;
+  }
+  if (color) {
+    draftThemeState.wallCustomColor[getDraftActiveScheme()] = color;
+  }
+  syncThemeInputs();
+  updateThemePreview();
 }
 
 function onContrastSuggest() {
   const suggested = prefsUi.contrastSuggestBtn?.dataset.suggested;
-  if (!suggested) return;
-  const scheme = themeManager.getState().activeScheme;
-  themeManager.setCustomColors(scheme, { text: suggested });
+  if (!suggested || !draftThemeState) return;
+  const scheme = getDraftActiveScheme();
+  draftThemeState.preset = 'custom';
+  draftThemeState.customColors[scheme].text = suggested;
+  syncThemeInputs();
+  updateThemePreview();
 }
 
 function onClearHighScore() {
@@ -1289,11 +1405,16 @@ function init() {
   tutorialUi.nextBtn?.addEventListener('click', advanceTutorialStep);
   prefsUi.openBtn?.addEventListener('click', openPrefsModal);
   prefsUi.gridSelect?.addEventListener('change', onGridSelectChange);
+  prefsUi.gridCustomInput?.addEventListener('input', syncApplyButtonLabel);
+  prefsUi.livesSelect?.addEventListener('change', syncApplyButtonLabel);
   prefsUi.soundEnabled?.addEventListener('click', onToggleButtonClick);
   prefsUi.soundVolume?.addEventListener('input', onModalVolumeInput);
   prefsUi.immunityPill?.addEventListener('click', onToggleButtonClick);
   prefsUi.heroHouseImmunity?.addEventListener('click', onToggleButtonClick);
-  prefsUi.randomizePills?.addEventListener('click', onToggleButtonClick);
+  prefsUi.randomizePills?.addEventListener('click', (event) => {
+    onToggleButtonClick(event);
+    syncApplyButtonLabel();
+  });
   prefsUi.pauseLevelStartCheckbox?.addEventListener('click', onToggleButtonClick);
   prefsUi.themeModeSelect?.addEventListener('change', onThemeModeChange);
   prefsUi.themePresetSelect?.addEventListener('change', onThemePresetChange);
@@ -1304,16 +1425,27 @@ function init() {
   prefsUi.wallModeSelect?.addEventListener('change', onWallColorChange);
   prefsUi.colorWallInput?.addEventListener('input', onWallColorChange);
   prefsUi.ghostPaletteSelect?.addEventListener('change', () => {
-    if (prefsUi.ghostPaletteSelect) applyGhostPalette(prefsUi.ghostPaletteSelect.value);
+    if (draftPrefs && prefsUi.ghostPaletteSelect) {
+      draftPrefs.ghostPalette = prefsUi.ghostPaletteSelect.value;
+      updateContrastStatus();
+      updateThemePreview();
+    }
   });
   prefsUi.glowSelect?.addEventListener('change', () => {
-    if (prefsUi.glowSelect) applyGlowIntensity(prefsUi.glowSelect.value);
+    if (draftPrefs && prefsUi.glowSelect) {
+      draftPrefs.glowIntensity = prefsUi.glowSelect.value;
+      updateThemePreview();
+    }
   });
   prefsUi.animationSelect?.addEventListener('change', () => {
-    if (prefsUi.animationSelect) applyAnimationMode(prefsUi.animationSelect.value);
+    if (draftPrefs && prefsUi.animationSelect) {
+      draftPrefs.animationMode = prefsUi.animationSelect.value;
+    }
   });
   prefsUi.uiScaleSelect?.addEventListener('change', () => {
-    if (prefsUi.uiScaleSelect) applyUiScale(prefsUi.uiScaleSelect.value);
+    if (draftPrefs && prefsUi.uiScaleSelect) {
+      draftPrefs.uiScale = Number(prefsUi.uiScaleSelect.value);
+    }
   });
   prefsUi.contrastSuggestBtn?.addEventListener('click', onContrastSuggest);
   prefsUi.themeResetBtn?.addEventListener('click', () => resetThemeToDefault());

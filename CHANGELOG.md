@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-27
+
+### Changed
+- **Settings Preview & Commit Model (`src/main.js`, `src/theme.js`, `styles/main.css`, `index.html`):** Theme, font, color, ghost palette, glow, animation, and UI scale changes now update only the scoped live preview while Settings is open, leaving the live game untouched until Apply.
+- **Cancel & Reset Semantics (`src/main.js`):** `Cancel` (and `Escape` / `O`) discards all pending draft changes; `Reset Theme` resets only the theme-related draft; `Reset to Default` resets all modal draft inputs without committing until Apply.
+- **Conditional Restart & Dynamic Apply Label (`src/main.js`, `index.html`):** The primary action button dynamically displays `APPLY SETTINGS` or `APPLY & RESTART` and restarts the game only when structural run settings (`Grid Size`, `Starting Lives`, `Randomize Immunity Pills`) change.
+
 ## [1.5.0] - 2026-12-27
 
 ### Added
