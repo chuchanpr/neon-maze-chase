@@ -24,7 +24,7 @@
 - **`src/entities/ghost.js`**: Four-sentinel Ghost Gang AI, staggered hub release, stochastic intersection pathing, vulnerable mode, and BFS hub return.
 - **`src/renderer.js`**: HTML5 Canvas 2D drawing for the grid, maze walls, warp portals, pills, hero, ghosts, and overlays (`PAUSED`, `LEVEL CLEAR`, `GAME OVER`).
 - **`src/audio.js`**: Zero-asset Web Audio API synthesizer for standard and special pill sound effects.
-- **`src/theme.js`**: Session-scoped theme engine supporting System (`prefers-color-scheme`), curated Light/Dark presets, and custom background/text colors.
+- **`src/theme.js`**: Session-scoped theme engine supporting System (`prefers-color-scheme`), curated Light/Dark presets, custom background/text colors, and WCAG 2.1 contrast ratio / text-color suggestion helpers.
 - **`src/theme-preview.js`**: Miniature maze Canvas 2D renderer for the live theme preview panel inside the Settings modal.
 - **`src/storage.js`**: Browser cookie persistence (`nmc_high_score`) with dynamic path scoping and strict integer validation.
 
@@ -125,7 +125,7 @@ At every tile center, each active ghost queries `maze.getValidDirections(tileX, 
 
 - Lazily initializes `window.AudioContext || window.webkitAudioContext` on first user interaction (`audio.unlock()`) to respect browser autoplay policies without external audio files.
 - Routes short oscillator envelopes through a master `GainNode` scaled by `enabled ? volume : 0` using smooth `setTargetAtTime` transitions, differentiating `playStandardPill()` blips from `playSpecialPill()` chimes (`POWER`, `BONUS`, `STAR`, `LIFE`).
-- **HUD Controls & Settings Modal:** The HUD includes a live sound toggle (`#btn-sound-toggle`), volume slider (`#hud-volume`), a Restart button (`#btn-restart`, resetting score to `0`, level to `1`, and lives to `prefs.startingLives`), and a `SETTINGS` button (`#btn-prefs`). The Settings modal (`#prefs-modal`) features a gear icon title, three grouped sections (`THEMES`, `AUDIO / VIDEO CONTROLS`, `GAME PREFERENCES`), per-setting SVG icons, `Default:` value labels, On/Off switch buttons (`role="switch"`), and a `RESET TO DEFAULT` button that restores all session defaults without clearing `nmc_high_score`.
+- **HUD Controls & Settings Modal:** The HUD includes a live sound toggle (`#btn-sound-toggle`), volume slider (`#hud-volume`), a Restart button (`#btn-restart`, resetting score to `0`, level to `1`, and lives to `prefs.startingLives`), and a `SETTINGS` button (`#btn-prefs`). The Settings modal (`#prefs-modal`) features a gear icon title, three grouped sections (`THEMES`, `AUDIO / VIDEO CONTROLS`, `GAME PREFERENCES`), per-setting SVG icons, `Default:` value labels, On/Off switch buttons (`role="switch"`), a live WCAG AA contrast checker with one-click text-color suggestion, an independent `RESET THEME` action, and a `RESET TO DEFAULT` button that restores all session defaults without clearing `nmc_high_score`.
 
 ### Theme Engine (`src/theme.js`)
 
