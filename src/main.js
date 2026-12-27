@@ -1,5 +1,15 @@
 import { createAudioEngine } from './audio.js';
-import { AUDIO, FONT_PRESETS, GRID, SCORING, TIMINGS } from './config.js';
+import {
+  AUDIO,
+  COLORS,
+  FONT_PRESETS,
+  GHOST_PALETTES,
+  GLOW_LEVELS,
+  GRID,
+  SCORING,
+  TIMINGS,
+  UI_SCALES,
+} from './config.js';
 import { createGhostGang } from './entities/ghost.js';
 import { createHero } from './entities/hero.js';
 import { createInput } from './input.js';
@@ -12,7 +22,11 @@ import {
   markTutorialSeen,
   saveHighScore,
 } from './storage.js';
-import { createThemeManager, getContrastRatio, suggestAccessibleTextColor } from './theme.js';
+import {
+  createThemeManager,
+  evaluateThemeContrast,
+  suggestAccessibleTextColor,
+} from './theme.js';
 import { renderThemePreview } from './theme-preview.js';
 
 const MAX_MOBILE_GRID_DIM = 55;
@@ -74,8 +88,16 @@ const prefsUi = {
   fontSelect: document.getElementById('pref-font-family'),
   colorBgInput: document.getElementById('pref-color-bg'),
   colorTextInput: document.getElementById('pref-color-text'),
+  colorAccentInput: document.getElementById('pref-color-accent'),
+  wallModeSelect: document.getElementById('pref-wall-mode'),
+  colorWallInput: document.getElementById('pref-color-wall'),
+  ghostPaletteSelect: document.getElementById('pref-ghost-palette'),
+  glowSelect: document.getElementById('pref-glow-intensity'),
+  animationSelect: document.getElementById('pref-animation-mode'),
+  uiScaleSelect: document.getElementById('pref-ui-scale'),
   contrastStatus: document.getElementById('pref-contrast-status'),
   contrastBadge: document.getElementById('pref-contrast-badge'),
+  contrastList: document.getElementById('pref-contrast-list'),
   contrastSuggestBtn: document.getElementById('btn-contrast-suggest'),
   themeResetBtn: document.getElementById('btn-theme-reset'),
   themePreviewCanvas: document.getElementById('theme-preview-canvas'),
@@ -96,6 +118,10 @@ const DEFAULT_PREFS = Object.freeze({
   randomizePowerPills: false,
   pauseAtLevelStart: true,
   fontFamily: 'google-sans',
+  ghostPalette: 'classic',
+  glowIntensity: 'medium',
+  animationMode: 'full',
+  uiScale: 1,
 });
 
 const prefs = { ...DEFAULT_PREFS };
@@ -208,6 +234,9 @@ const state = {
   specialPills: { starRemainingMs: 0, lifeRemainingMs: 0, slowdownRemainingMs: 0 },
   heroHouseImmune: false,
   fontFamily: FONT_PRESETS['google-sans'],
+  ghostPalette: GHOST_PALETTES.classic,
+  glowIntensity: 'medium',
+  reducedMotion: false,
   theme: null,
   input: null,
 };
@@ -222,15 +251,43 @@ let tutorialStep = 1;
 
 function updateContrastStatus() {
   if (!state.theme || !prefsUi.contrastStatus || !prefsUi.contrastBadge) return;
-  const ratio = getContrastRatio(state.theme.bg, state.theme.text);
-  const pass = ratio >= 4.5;
-  prefsUi.contrastStatus.dataset.pass = pass ? 'true' : 'false';
-  prefsUi.contrastBadge.textContent = pass
-    ? `${ratio.toFixed(1)}:1 · AA PASS`
-    : `${ratio.toFixed(1)}:1 · LOW CONTRAST (< 4.5:1)`;
+  const wallStroke =
+    state.theme.wallColorMode === 'custom' && state.theme.wallStroke
+      ? state.theme.wallStroke
+      : COLORS.LEVEL_THEMES[0].wallStroke;
+  const report = evaluateThemeContrast(state.theme, {
+    wallStroke,
+    ghostPalette: state.ghostPalette,
+  });
+  const mainItem = report.items.find((item) => item.id === 'mainText');
+  const failingCount = report.items.filter((item) => !item.pass).length;
+
+  prefsUi.contrastStatus.dataset.pass = report.pass ? 'true' : 'false';
+  prefsUi.contrastBadge.textContent = report.pass
+    ? `${mainItem.ratio.toFixed(1)}:1 · ALL 6 PASS`
+    : `${mainItem.ratio.toFixed(1)}:1 · ${failingCount} LOW CONTRAST`;
+
+  if (prefsUi.contrastList) {
+    prefsUi.contrastList.replaceChildren();
+    for (const item of report.items) {
+      const row = document.createElement('div');
+      row.className = 'contrast-item';
+      row.dataset.pass = item.pass ? 'true' : 'false';
+
+      const name = document.createElement('span');
+      name.textContent = item.label;
+
+      const val = document.createElement('span');
+      val.className = 'contrast-item-val';
+      val.textContent = `${item.ratio.toFixed(1)}:1 ${item.pass ? 'PASS' : 'LOW'}`;
+
+      row.append(name, val);
+      prefsUi.contrastList.appendChild(row);
+    }
+  }
 
   if (prefsUi.contrastSuggestBtn) {
-    if (pass) {
+    if (mainItem.pass) {
       prefsUi.contrastSuggestBtn.hidden = true;
       delete prefsUi.contrastSuggestBtn.dataset.suggested;
     } else {
@@ -249,12 +306,21 @@ function syncThemeInputs() {
   if (prefsUi.themePresetSelect) prefsUi.themePresetSelect.value = themeState.preset;
   if (prefsUi.colorBgInput) prefsUi.colorBgInput.value = activeColors.bg;
   if (prefsUi.colorTextInput) prefsUi.colorTextInput.value = activeColors.text;
+  if (prefsUi.colorAccentInput) prefsUi.colorAccentInput.value = activeColors.accent;
+  if (prefsUi.wallModeSelect) prefsUi.wallModeSelect.value = themeState.wallColorMode;
+  if (prefsUi.colorWallInput) {
+    prefsUi.colorWallInput.value = themeState.wallCustomColor[themeState.activeScheme];
+    prefsUi.colorWallInput.hidden = themeState.wallColorMode !== 'custom';
+  }
   updateContrastStatus();
 }
 
 function updateThemePreview() {
   if (!isPrefsOpen() || !prefsUi.themePreviewCanvas) return;
-  renderThemePreview(prefsUi.themePreviewCanvas, state.theme);
+  renderThemePreview(prefsUi.themePreviewCanvas, state.theme, {
+    glowIntensity: state.glowIntensity,
+    ghostPalette: state.ghostPalette,
+  });
 }
 
 const themeManager = createThemeManager({
@@ -814,6 +880,10 @@ function syncPrefsModalInputs() {
   setToggleState(prefsUi.randomizePills, prefs.randomizePowerPills);
   setToggleState(prefsUi.pauseLevelStartCheckbox, prefs.pauseAtLevelStart);
   if (prefsUi.fontSelect) prefsUi.fontSelect.value = prefs.fontFamily;
+  if (prefsUi.ghostPaletteSelect) prefsUi.ghostPaletteSelect.value = prefs.ghostPalette;
+  if (prefsUi.glowSelect) prefsUi.glowSelect.value = prefs.glowIntensity;
+  if (prefsUi.animationSelect) prefsUi.animationSelect.value = prefs.animationMode;
+  if (prefsUi.uiScaleSelect) prefsUi.uiScaleSelect.value = String(prefs.uiScale);
   syncThemeInputs();
 }
 
@@ -941,6 +1011,10 @@ function applyPrefs() {
   if (prefsUi.fontSelect) {
     applyFontFamily(prefsUi.fontSelect.value);
   }
+  if (prefsUi.ghostPaletteSelect) applyGhostPalette(prefsUi.ghostPaletteSelect.value);
+  if (prefsUi.glowSelect) applyGlowIntensity(prefsUi.glowSelect.value);
+  if (prefsUi.animationSelect) applyAnimationMode(prefsUi.animationSelect.value);
+  if (prefsUi.uiScaleSelect) applyUiScale(prefsUi.uiScaleSelect.value);
   syncAudioUi();
   if (prefsUi.pauseLevelStartCheckbox) {
     prefs.pauseAtLevelStart = getToggleState(prefsUi.pauseLevelStartCheckbox);
@@ -957,11 +1031,49 @@ function applyFontFamily(key) {
   updateThemePreview();
 }
 
+function applyGhostPalette(key) {
+  const palette = GHOST_PALETTES[key] ?? GHOST_PALETTES.classic;
+  prefs.ghostPalette = GHOST_PALETTES[key] ? key : 'classic';
+  state.ghostPalette = palette;
+  updateContrastStatus();
+  updateThemePreview();
+}
+
+function applyGlowIntensity(level) {
+  const valid = Object.hasOwn(GLOW_LEVELS, level) ? level : 'medium';
+  prefs.glowIntensity = valid;
+  state.glowIntensity = valid;
+  document.documentElement.dataset.glow = valid;
+  updateThemePreview();
+}
+
+function applyAnimationMode(mode) {
+  const valid = mode === 'reduced' ? 'reduced' : 'full';
+  prefs.animationMode = valid;
+  state.reducedMotion = valid === 'reduced';
+  document.documentElement.dataset.motion = valid;
+}
+
+function applyUiScale(scaleVal) {
+  const parsed = Number(scaleVal);
+  const valid = UI_SCALES.includes(parsed) ? parsed : 1;
+  prefs.uiScale = valid;
+  document.documentElement.style.setProperty('--ui-scale', String(valid));
+  syncCanvasSize();
+}
+
 function resetThemeToDefault({ silent = false } = {}) {
   applyFontFamily(DEFAULT_PREFS.fontFamily);
+  applyGhostPalette(DEFAULT_PREFS.ghostPalette);
+  applyGlowIntensity(DEFAULT_PREFS.glowIntensity);
+  applyAnimationMode(DEFAULT_PREFS.animationMode);
+  applyUiScale(DEFAULT_PREFS.uiScale);
   if (prefsUi.fontSelect) prefsUi.fontSelect.value = prefs.fontFamily;
-  themeManager.setMode('system');
-  themeManager.setPreset('classic');
+  if (prefsUi.ghostPaletteSelect) prefsUi.ghostPaletteSelect.value = prefs.ghostPalette;
+  if (prefsUi.glowSelect) prefsUi.glowSelect.value = prefs.glowIntensity;
+  if (prefsUi.animationSelect) prefsUi.animationSelect.value = prefs.animationMode;
+  if (prefsUi.uiScaleSelect) prefsUi.uiScaleSelect.value = String(prefs.uiScale);
+  themeManager.resetCustomizations();
   if (!silent && prefsUi.status) {
     prefsUi.status.textContent = 'Theme reset to default';
   }
@@ -1000,7 +1112,12 @@ function onCustomColorInput() {
   themeManager.setCustomColors(scheme, {
     bg: prefsUi.colorBgInput?.value,
     text: prefsUi.colorTextInput?.value,
+    accent: prefsUi.colorAccentInput?.value,
   });
+}
+
+function onWallColorChange() {
+  themeManager.setWallColor(prefsUi.wallModeSelect?.value, prefsUi.colorWallInput?.value);
 }
 
 function onContrastSuggest() {
@@ -1147,6 +1264,10 @@ function init() {
   updateHud();
   syncAudioUi();
   applyFontFamily(prefs.fontFamily);
+  applyGhostPalette(prefs.ghostPalette);
+  applyGlowIntensity(prefs.glowIntensity);
+  applyAnimationMode(prefs.animationMode);
+  applyUiScale(prefs.uiScale);
   window.addEventListener('resize', () => {
     syncCanvasSize();
     updateThemePreview();
@@ -1179,6 +1300,21 @@ function init() {
   prefsUi.fontSelect?.addEventListener('change', onFontFamilyChange);
   prefsUi.colorBgInput?.addEventListener('input', onCustomColorInput);
   prefsUi.colorTextInput?.addEventListener('input', onCustomColorInput);
+  prefsUi.colorAccentInput?.addEventListener('input', onCustomColorInput);
+  prefsUi.wallModeSelect?.addEventListener('change', onWallColorChange);
+  prefsUi.colorWallInput?.addEventListener('input', onWallColorChange);
+  prefsUi.ghostPaletteSelect?.addEventListener('change', () => {
+    if (prefsUi.ghostPaletteSelect) applyGhostPalette(prefsUi.ghostPaletteSelect.value);
+  });
+  prefsUi.glowSelect?.addEventListener('change', () => {
+    if (prefsUi.glowSelect) applyGlowIntensity(prefsUi.glowSelect.value);
+  });
+  prefsUi.animationSelect?.addEventListener('change', () => {
+    if (prefsUi.animationSelect) applyAnimationMode(prefsUi.animationSelect.value);
+  });
+  prefsUi.uiScaleSelect?.addEventListener('change', () => {
+    if (prefsUi.uiScaleSelect) applyUiScale(prefsUi.uiScaleSelect.value);
+  });
   prefsUi.contrastSuggestBtn?.addEventListener('click', onContrastSuggest);
   prefsUi.themeResetBtn?.addEventListener('click', () => resetThemeToDefault());
   prefsUi.resetBtn?.addEventListener('click', resetPrefsToDefault);

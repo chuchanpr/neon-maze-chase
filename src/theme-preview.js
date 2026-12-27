@@ -1,4 +1,5 @@
-import { COLORS } from './config.js';
+import { COLORS, GLOW_LEVELS } from './config.js';
+import { hexToRgba } from './theme.js';
 
 const PREVIEW_GRID = Object.freeze([
   [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
@@ -26,7 +27,7 @@ const POWER_PILLS = Object.freeze([
   [7, 3],
 ]);
 
-export function renderThemePreview(canvas, theme) {
+export function renderThemePreview(canvas, theme, { glowIntensity = 'medium', ghostPalette = null } = {}) {
   if (!canvas || !theme) return;
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
@@ -68,15 +69,24 @@ export function renderThemePreview(canvas, theme) {
   }
   ctx.stroke();
 
-  const wallTheme = COLORS.LEVEL_THEMES[0];
+  const glowFactor = GLOW_LEVELS[glowIntensity] ?? GLOW_LEVELS.medium;
+  const accent = theme.accent || COLORS.HERO;
+  const wallStroke =
+    theme.wallColorMode === 'custom' && theme.wallStroke
+      ? theme.wallStroke
+      : COLORS.LEVEL_THEMES[0].wallStroke;
+  const wallGlow = glowFactor > 0 ? hexToRgba(wallStroke, Math.min(0.45, 0.25 * glowFactor)) : null;
+
   for (let y = 0; y < rows; y += 1) {
     for (let x = 0; x < cols; x += 1) {
       if (PREVIEW_GRID[y][x] !== 1) continue;
       const px = offsetX + x * cell;
       const py = offsetY + y * cell;
-      ctx.fillStyle = wallTheme.wallGlow;
-      ctx.fillRect(px + 1, py + 1, cell - 2, cell - 2);
-      ctx.strokeStyle = wallTheme.wallStroke;
+      if (wallGlow) {
+        ctx.fillStyle = wallGlow;
+        ctx.fillRect(px + 1, py + 1, cell - 2, cell - 2);
+      }
+      ctx.strokeStyle = wallStroke;
       ctx.lineWidth = 1.5;
       ctx.strokeRect(px + 2, py + 2, cell - 4, cell - 4);
     }
@@ -99,13 +109,15 @@ export function renderThemePreview(canvas, theme) {
     const cx = offsetX + (x + 0.5) * cell;
     const cy = offsetY + (y + 0.5) * cell;
     const r = Math.max(3.5, cell * 0.22);
-    ctx.strokeStyle = 'rgba(0, 240, 255, 0.45)';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.arc(cx, cy, r + 2, 0, Math.PI * 2);
-    ctx.stroke();
+    if (glowFactor > 0) {
+      ctx.strokeStyle = hexToRgba(accent, Math.min(0.8, 0.45 * glowFactor));
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r + 2, 0, Math.PI * 2);
+      ctx.stroke();
+    }
 
-    ctx.fillStyle = COLORS.PILL_POWER;
+    ctx.fillStyle = accent;
     ctx.beginPath();
     ctx.arc(cx, cy, r, 0, Math.PI * 2);
     ctx.fill();
@@ -115,7 +127,7 @@ export function renderThemePreview(canvas, theme) {
   const heroX = offsetX + 6.5 * cell;
   const heroY = offsetY + 1.5 * cell;
   const heroR = Math.max(4, cell * 0.34);
-  ctx.fillStyle = COLORS.HERO;
+  ctx.fillStyle = accent;
   ctx.beginPath();
   ctx.moveTo(heroX, heroY);
   ctx.arc(heroX, heroY, heroR, 0.32, Math.PI * 2 - 0.32);
@@ -126,7 +138,7 @@ export function renderThemePreview(canvas, theme) {
   const ghostX = offsetX + 3.5 * cell;
   const ghostY = offsetY + 2.5 * cell;
   const ghostR = Math.max(4, cell * 0.34);
-  ctx.fillStyle = COLORS.GHOST_CIPHER;
+  ctx.fillStyle = ghostPalette?.cipher ?? COLORS.GHOST_CIPHER;
   ctx.beginPath();
   ctx.arc(ghostX, ghostY, ghostR, 0, Math.PI * 2);
   ctx.fill();

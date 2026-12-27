@@ -101,3 +101,47 @@ export const FONT_PRESETS = Object.freeze({
   serif: 'Georgia, Cambria, "Times New Roman", Times, serif',
   'system-ui': 'system-ui, sans-serif',
 });
+
+export const GHOST_PALETTES = Object.freeze({
+  classic: Object.freeze({
+    label: 'Classic Neon',
+    cipher: COLORS.GHOST_CIPHER,
+    vector: COLORS.GHOST_VECTOR,
+    glitch: COLORS.GHOST_GLITCH,
+    proxy: COLORS.GHOST_PROXY,
+    vulnerable: COLORS.GHOST_VULNERABLE,
+  }),
+  pastel: Object.freeze({
+    label: 'Pastel',
+    cipher: '#fb7185',
+    vector: '#c084fc',
+    glitch: '#fcd34d',
+    proxy: '#86efac',
+    vulnerable: '#7dd3fc',
+  }),
+  'high-contrast': Object.freeze({
+    label: 'High Contrast',
+    cipher: '#ff1744',
+    vector: '#d500f9',
+    glitch: '#ffea00',
+    proxy: '#00e676',
+    vulnerable: '#00b0ff',
+  }),
+  colorblind: Object.freeze({
+    label: 'Colorblind-Safe',
+    cipher: '#d55e00',
+    vector: '#cc79a7',
+    glitch: '#f0e442',
+    proxy: '#009e73',
+    vulnerable: '#56b4e9',
+  }),
+});
+
+export const GLOW_LEVELS = Object.freeze({
+  off: 0,
+  low: 0.5,
+  medium: 1,
+  high: 1.5,
+});
+
+export const UI_SCALES = Object.freeze([0.9, 1, 1.1, 1.25]);

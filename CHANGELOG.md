@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-27
+
+### Added
+- **Custom Accent & Maze Wall Colors (`src/theme.js`, `src/renderer.js`, `src/theme-preview.js`, `index.html`, `src/main.js`):** Added per-scheme custom accent color (`--cyan`, Hero, Power Pills) and an independent maze wall color override (`Auto (Per-Level)` or `Custom`).
+- **Ghost Palette Presets (`src/config.js`, `src/renderer.js`, `src/theme-preview.js`, `index.html`, `src/main.js`):** Added `Classic Neon`, `Pastel`, `High Contrast`, and `Colorblind-Safe` ghost palettes.
+- **Visual Accessibility Controls (`src/renderer.js`, `styles/main.css`, `index.html`, `src/main.js`):** Added Glow Intensity (`Off` / `Low` / `Medium` / `High`), Animation mode (`Full` / `Reduced`), and UI Scale (`90%` / `100%` / `110%` / `125%`).
+- **Expanded 6-Category Contrast Checker (`src/theme.js`, `index.html`, `styles/main.css`, `src/main.js`):** Expanded contrast evaluation to cover `Main Text`, `Muted Text`, `Button Text`, `Input Borders`, `HUD Labels`, and `Game Objects` with per-item ratios and pass/fail status.
+
 ## [1.4.0] - 2026-12-27
 
 ### Added
