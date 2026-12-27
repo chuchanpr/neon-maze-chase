@@ -105,6 +105,8 @@ const prefsUi = {
   themeResetBtn: document.getElementById('btn-theme-reset'),
   themePreview: document.querySelector('.theme-preview'),
   themePreviewCanvas: document.getElementById('theme-preview-canvas'),
+  tabs: Array.from(document.querySelectorAll('.prefs-tab')),
+  tabPanels: Array.from(document.querySelectorAll('.prefs-tab-panel')),
   clearBtn: document.getElementById('btn-clear-high-score'),
   status: document.getElementById('prefs-status'),
   resetBtn: document.getElementById('btn-prefs-reset'),
@@ -124,9 +126,11 @@ const DEFAULT_PREFS = Object.freeze({
   fontFamily: 'google-sans',
   ghostPalette: 'classic',
   glowIntensity: 'medium',
-  animationMode: 'full',
+  animationMode: 'system',
   uiScale: 1,
 });
+
+const prefersReducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 const prefs = { ...DEFAULT_PREFS };
 
@@ -351,6 +355,7 @@ function updateThemePreview() {
   if (!isPrefsOpen() || !prefsUi.themePreviewCanvas) return;
   const draftTheme = getDraftResolvedTheme();
   const draftGlow = getDraftGlowIntensity();
+  const draftPalette = getDraftGhostPalette();
   if (prefsUi.themePreview && draftTheme) {
     const previewStyle = prefsUi.themePreview.style;
     previewStyle.setProperty('--bg', draftTheme.bg);
@@ -361,11 +366,15 @@ function updateThemePreview() {
     previewStyle.setProperty('--cyan', draftTheme.accent);
     previewStyle.setProperty('--btn-text', draftTheme.buttonText);
     previewStyle.setProperty('--font-family', getDraftFontStack());
+    previewStyle.setProperty('--hud-yellow', draftPalette.hudYellow);
+    previewStyle.setProperty('--hud-green', draftPalette.hudGreen);
+    previewStyle.setProperty('--hud-blue', draftPalette.hudBlue);
+    previewStyle.setProperty('--hud-red', draftPalette.hudRed);
     prefsUi.themePreview.dataset.glow = draftGlow;
   }
   renderThemePreview(prefsUi.themePreviewCanvas, draftTheme, {
     glowIntensity: draftGlow,
-    ghostPalette: getDraftGhostPalette(),
+    ghostPalette: draftPalette,
   });
 }
 
@@ -978,6 +987,20 @@ function syncApplyButtonLabel() {
   prefsUi.applyBtn.textContent = doesDraftRequireRestart() ? 'APPLY & RESTART' : 'APPLY SETTINGS';
 }
 
+function activatePrefsTab(tabId) {
+  for (const tab of prefsUi.tabs) {
+    const selected = tab.id === tabId;
+    tab.setAttribute('aria-selected', selected ? 'true' : 'false');
+    tab.tabIndex = selected ? 0 : -1;
+  }
+  for (const panel of prefsUi.tabPanels) {
+    panel.hidden = panel.getAttribute('aria-labelledby') !== tabId;
+  }
+  if (tabId === 'tab-appearance') {
+    updateThemePreview();
+  }
+}
+
 function openPrefsModal() {
   if (!prefsUi.modal) return;
   wasPausedBeforeModal = state.paused;
@@ -986,6 +1009,7 @@ function openPrefsModal() {
   draftPrefs = { ...prefs };
   if (prefsUi.status) prefsUi.status.textContent = '';
   prefsUi.modal.hidden = false;
+  activatePrefsTab('tab-appearance');
   syncPrefsModalInputs();
   updateThemePreview();
 }
@@ -1124,6 +1148,11 @@ function applyGhostPalette(key) {
   const palette = GHOST_PALETTES[key] ?? GHOST_PALETTES.classic;
   prefs.ghostPalette = GHOST_PALETTES[key] ? key : 'classic';
   state.ghostPalette = palette;
+  const rootStyle = document.documentElement.style;
+  rootStyle.setProperty('--hud-yellow', palette.hudYellow);
+  rootStyle.setProperty('--hud-green', palette.hudGreen);
+  rootStyle.setProperty('--hud-blue', palette.hudBlue);
+  rootStyle.setProperty('--hud-red', palette.hudRed);
 }
 
 function applyGlowIntensity(level) {
@@ -1133,11 +1162,18 @@ function applyGlowIntensity(level) {
   document.documentElement.dataset.glow = valid;
 }
 
+function resolveReducedMotion(mode) {
+  if (mode === 'reduced') return true;
+  if (mode === 'full') return false;
+  return prefersReducedMotionQuery.matches;
+}
+
 function applyAnimationMode(mode) {
-  const valid = mode === 'reduced' ? 'reduced' : 'full';
+  const valid = mode === 'full' || mode === 'reduced' ? mode : 'system';
   prefs.animationMode = valid;
-  state.reducedMotion = valid === 'reduced';
-  document.documentElement.dataset.motion = valid;
+  const reduced = resolveReducedMotion(valid);
+  state.reducedMotion = reduced;
+  document.documentElement.dataset.motion = reduced ? 'reduced' : 'full';
 }
 
 function applyUiScale(scaleVal) {
@@ -1383,6 +1419,9 @@ function init() {
   applyGhostPalette(prefs.ghostPalette);
   applyGlowIntensity(prefs.glowIntensity);
   applyAnimationMode(prefs.animationMode);
+  prefersReducedMotionQuery.addEventListener('change', () => {
+    if (prefs.animationMode === 'system') applyAnimationMode('system');
+  });
   applyUiScale(prefs.uiScale);
   window.addEventListener('resize', () => {
     syncCanvasSize();
@@ -1404,6 +1443,25 @@ function init() {
   tutorialUi.skipBtn?.addEventListener('click', () => closeTutorialModal({ markSeen: true }));
   tutorialUi.nextBtn?.addEventListener('click', advanceTutorialStep);
   prefsUi.openBtn?.addEventListener('click', openPrefsModal);
+  prefsUi.tabs.forEach((tab, index) => {
+    tab.addEventListener('click', () => activatePrefsTab(tab.id));
+    tab.addEventListener('keydown', (event) => {
+      if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft' && event.key !== 'Home' && event.key !== 'End') {
+        return;
+      }
+      event.preventDefault();
+      let nextIdx = index;
+      if (event.key === 'ArrowRight') nextIdx = (index + 1) % prefsUi.tabs.length;
+      else if (event.key === 'ArrowLeft') nextIdx = (index - 1 + prefsUi.tabs.length) % prefsUi.tabs.length;
+      else if (event.key === 'Home') nextIdx = 0;
+      else if (event.key === 'End') nextIdx = prefsUi.tabs.length - 1;
+      const nextTab = prefsUi.tabs[nextIdx];
+      if (nextTab) {
+        activatePrefsTab(nextTab.id);
+        nextTab.focus();
+      }
+    });
+  });
   prefsUi.gridSelect?.addEventListener('change', onGridSelectChange);
   prefsUi.gridCustomInput?.addEventListener('input', syncApplyButtonLabel);
   prefsUi.livesSelect?.addEventListener('change', syncApplyButtonLabel);
