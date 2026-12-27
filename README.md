@@ -7,9 +7,10 @@ A zero-build, retro-neon arcade maze chase game built with vanilla HTML5 Canvas 
 ## Gameplay & Controls
 
 - **Move:** `Arrow` keys or `WASD` (touch swipe supported on mobile)
-- **Start / Restart:** `Space` or `Enter` (`R` / `Ctrl+R` / `Cmd+R` to restart anytime)
-- **Pause / Resume:** `P`, `Space`, or click/tap the game canvas
-- **Settings:** `O` or `S` (when paused, on Game Over, or with `Ctrl+S` / `Cmd+S`); `Esc` to close
+- **Start / Restart:** `Space` or `Enter` on Game Over (`R` to restart anytime)
+- **Pause / Resume:** `P`, `Esc`, `Space`, `Enter` (to resume), or click/tap the game canvas
+- **Settings:** `O` (`Esc` to close and retain previous game state)
+- **Help / How to Play:** `?` or the `?` HUD button (`Esc` to close; includes an optional first-visit tutorial with **Skip**)
 - **Pills:**
   - **Standard Pills** (`10` pts): Clear all pills in the maze to advance to the next level.
   - **Immunity / Power Pills** (`50` pts): Trigger **Overdrive** mode (with live countdown), turning the Ghost Gang vulnerable (`200` / `400` / `800` / `1600` combo points). Base `4` pills scale up by `+1` per `25%` increase in vertical maze rows above Classic `21` rows.

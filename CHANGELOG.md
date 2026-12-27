@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-27
+
+### Added
+- **How to Play Help Overlay (`index.html`, `styles/main.css`, `src/main.js`):** Added a `?` HUD button (`#btn-help`) and `?` keyboard shortcut to open the `#help-modal` (`HOW TO PLAY`) overlay listing all controls (`Move`, `Pause`, `Resume`, `Restart`, `Settings`, `Help`) and core gameplay rules.
+- **First-Visit Quick Tutorial (`index.html`, `styles/main.css`, `src/storage.js`, `src/main.js`):** Added an optional 3-step first-visit tutorial (`#tutorial-modal`) with a **Skip** button and `Replay Tutorial` option in Help, persisted via `localStorage` (`nmc_tutorial_seen`).
+
+### Changed
+- **Browser Shortcut Preservation (`src/main.js`, `index.html`):** Stopped intercepting `Ctrl+R`, `Cmd+R`, `Ctrl+S`, `Cmd+S`, and plain `S`. Kept `R` for restart and `O` for Settings.
+- **Predictable `Escape` & `Enter` Behaviour (`src/main.js`, `src/renderer.js`):** `Escape` now closes active modals (retaining the previous game state), pauses active gameplay, resumes when paused, and does nothing on `GAME OVER`. `Enter` resumes from any pause state.
+
 ## [1.3.0] - 2026-12-27
 
 ### Added
