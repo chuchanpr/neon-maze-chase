@@ -95,6 +95,7 @@ export const AUDIO = Object.freeze({
 });
 
 export const FONT_PRESETS = Object.freeze({
+  'google-sans': '"Google Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
   monospace: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
   'sans-serif': 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
   serif: 'Georgia, Cambria, "Times New Roman", Times, serif',

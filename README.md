@@ -7,12 +7,15 @@ A zero-build, retro-neon arcade maze chase game built with vanilla HTML5 Canvas 
 ## Gameplay & Controls
 
 - **Move:** `Arrow` keys or `WASD` (touch swipe supported on mobile)
-- **Start / Restart:** `Space` or `Enter`
-- **Pause / Resume:** `P` or `Esc`
+- **Start / Restart:** `Space` or `Enter` (`R` / `Ctrl+R` / `Cmd+R` to restart anytime)
+- **Pause / Resume:** `P`, `Space`, or click/tap the game canvas
+- **Settings:** `O` or `S` (when paused, on Game Over, or with `Ctrl+S` / `Cmd+S`); `Esc` to close
 - **Pills:**
   - **Standard Pills** (`10` pts): Clear all pills in the maze to advance to the next level.
-  - **Power Pills** (`50` pts): Trigger **Overdrive** mode (`8s`), turning the Ghost Gang vulnerable (`200` / `400` / `800` / `1600` combo points).
-  - **Bonus Pills** (`150` pts): Periodically spawn in the maze for extra points.
+  - **Immunity / Power Pills** (`50` pts): Trigger **Overdrive** mode (with live countdown), turning the Ghost Gang vulnerable (`200` / `400` / `800` / `1600` combo points). Base `4` pills scale up by `+1` per `25%` increase in vertical maze rows above Classic `21` rows.
+  - **Bonus Pills** (`150` pts): Spawn near the central hub for extra points.
+  - **Timed Special Pills:** **Star** (`300` pts), **`+1` Life** (up to `9` lives), and **Slowdown** (`100` pts, `0.5×` ghost speed for `8s`).
+- **HUD & Themes:** Bold HUD labels with score pop animation, `NEW RECORD` badge, level transition announcement, heart life icons, live gameplay status (`READY`, `PLAYING`, `PAUSED`, `LEVEL CLEARED`, `GAME OVER`), Web Audio sound toggle & volume slider, **Google Sans** default font, and a live-preview Theme Engine with WCAG 2.1 contrast checking.
 - **Ghost Gang Sentinels:** `Cipher` (hunter), `Vector` (ambusher), `Glitch` (flanker), and `Proxy` (roamer).
 - **High Score Persistence:** Stored locally in a single browser cookie (`nmc_high_score`) with `SameSite=Lax` and `Secure` on HTTPS.
 

@@ -20,9 +20,14 @@ const renderer = createRenderer(ctx);
 const hud = {
   score: document.getElementById('hud-score'),
   highScore: document.getElementById('hud-high-score'),
+  newRecordBadge: document.getElementById('hud-new-record'),
   level: document.getElementById('hud-level'),
+  levelBanner: document.getElementById('hud-level-banner'),
   lives: document.getElementById('hud-lives'),
+  livesIcons: document.getElementById('hud-lives-icons'),
+  gameStatus: document.getElementById('hud-game-status'),
   overdriveFill: document.getElementById('overdrive-fill'),
+  overdriveTime: document.getElementById('hud-overdrive-time'),
   soundToggle: document.getElementById('btn-sound-toggle'),
   volumeSlider: document.getElementById('hud-volume'),
   restartBtn: document.getElementById('btn-restart'),
@@ -69,7 +74,7 @@ const DEFAULT_PREFS = Object.freeze({
   heroHouseImmunity: false,
   randomizePowerPills: false,
   pauseAtLevelStart: true,
-  fontFamily: 'monospace',
+  fontFamily: 'google-sans',
 });
 
 const prefs = { ...DEFAULT_PREFS };
@@ -166,6 +171,8 @@ const state = {
   gameOver: false,
   levelClearMs: 0,
   levelClearBonusLife: false,
+  levelAnnounceMs: 0,
+  newRecordThisRun: false,
   overdriveMs: 0,
   overdriveMaxMs: getOverdriveDurationMs(1),
   slowdownMs: 0,
@@ -179,10 +186,15 @@ const state = {
   ghosts: createGhostGang(initialMaze.ghostHub),
   specialPills: { starRemainingMs: 0, lifeRemainingMs: 0, slowdownRemainingMs: 0 },
   heroHouseImmune: false,
-  fontFamily: FONT_PRESETS.monospace,
+  fontFamily: FONT_PRESETS['google-sans'],
   theme: null,
   input: null,
 };
+
+let lastRenderedScore = 0;
+let lastRenderedLives = -1;
+const LEVEL_ANNOUNCE_DURATION_MS = 2200;
+const SVG_NS = 'http://www.w3.org/2000/svg';
 
 let wasPausedBeforePrefs = false;
 
@@ -284,14 +296,77 @@ function syncCanvasSize() {
   state.boardPx = Math.min(boardWidth, boardHeight);
 }
 
+function createHeartIcon() {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('width', '10');
+  svg.setAttribute('height', '10');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('fill', 'currentColor');
+  svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS(SVG_NS, 'path');
+  path.setAttribute(
+    'd',
+    'M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z'
+  );
+  svg.appendChild(path);
+  return svg;
+}
+
+function getGameStatusInfo() {
+  if (state.gameOver) return { label: 'GAME OVER', tone: 'gameover' };
+  if (state.levelClearMs > 0) return { label: 'LEVEL CLEARED', tone: 'cleared' };
+  if (state.paused && state.awaitingLevelStart) return { label: 'READY', tone: 'ready' };
+  if (state.paused) return { label: 'PAUSED', tone: 'paused' };
+  return { label: 'PLAYING', tone: 'playing' };
+}
+
 function updateHud() {
-  if (hud.score) hud.score.textContent = String(state.score);
+  if (hud.score) {
+    if (state.score > lastRenderedScore) {
+      hud.score.classList.remove('is-popping');
+      void hud.score.offsetWidth;
+      hud.score.classList.add('is-popping');
+    }
+    lastRenderedScore = state.score;
+    hud.score.textContent = String(state.score);
+  }
   if (hud.highScore) hud.highScore.textContent = String(state.highScore);
+  if (hud.newRecordBadge) hud.newRecordBadge.hidden = !state.newRecordThisRun;
   if (hud.level) hud.level.textContent = String(state.level);
+  if (hud.levelBanner) {
+    hud.levelBanner.hidden = state.levelAnnounceMs <= 0;
+    if (state.levelAnnounceMs > 0) {
+      hud.levelBanner.textContent = `LVL ${state.level}!`;
+    }
+  }
+
+  const livesTone = state.lives <= 0 ? 'danger' : state.lives === 1 ? 'warn' : 'ok';
   if (hud.lives) {
     hud.lives.textContent = String(state.lives);
-    hud.lives.dataset.tone =
-      state.lives <= 0 ? 'danger' : state.lives === 1 ? 'warn' : 'ok';
+    hud.lives.dataset.tone = livesTone;
+  }
+  if (hud.livesIcons) {
+    hud.livesIcons.dataset.tone = livesTone;
+    if (state.lives !== lastRenderedLives) {
+      lastRenderedLives = state.lives;
+      hud.livesIcons.replaceChildren();
+      const shown = Math.min(state.lives, 5);
+      for (let i = 0; i < shown; i += 1) {
+        hud.livesIcons.appendChild(createHeartIcon());
+      }
+      if (state.lives > 5) {
+        const extra = document.createElement('span');
+        extra.className = 'hud-lives-extra';
+        extra.textContent = `+${state.lives - 5}`;
+        hud.livesIcons.appendChild(extra);
+      }
+    }
+  }
+
+  if (hud.gameStatus) {
+    const status = getGameStatusInfo();
+    hud.gameStatus.textContent = status.label;
+    hud.gameStatus.dataset.state = status.tone;
   }
 
   if (hud.overdriveFill) {
@@ -302,6 +377,12 @@ function updateHud() {
     const flickerOff = isWarning && Math.floor(state.elapsedSec * 10) % 2 === 1;
     hud.overdriveFill.style.opacity = flickerOff ? '0.35' : '1';
   }
+
+  if (hud.overdriveTime) {
+    const active = state.overdriveMs > 0;
+    hud.overdriveTime.dataset.active = active ? 'true' : 'false';
+    hud.overdriveTime.textContent = active ? `${(state.overdriveMs / 1000).toFixed(1)}s` : '0.0s';
+  }
 }
 
 function addScore(delta) {
@@ -309,6 +390,7 @@ function addScore(delta) {
   state.score += delta;
   if (state.score > state.highScore) {
     state.highScore = saveHighScore(state.score);
+    state.newRecordThisRun = true;
   }
 }
 
@@ -332,6 +414,7 @@ function resumeFromPause() {
 function advanceLevel() {
   state.level += 1;
   state.levelClearBonusLife = false;
+  state.levelAnnounceMs = LEVEL_ANNOUNCE_DURATION_MS;
   state.heroResumeAnimMs = 0;
   state.paused = prefs.pauseAtLevelStart;
   state.awaitingLevelStart = prefs.pauseAtLevelStart;
@@ -345,6 +428,9 @@ function advanceLevel() {
 
 function restartGame() {
   state.score = 0;
+  lastRenderedScore = 0;
+  state.newRecordThisRun = false;
+  state.levelAnnounceMs = 0;
   state.level = 1;
   state.lives = prefs.startingLives;
   state.paused = prefs.pauseAtLevelStart;
@@ -593,6 +679,9 @@ function tick(timestamp) {
     : 0;
   lastTimestamp = timestamp;
   state.elapsedSec += dt;
+  if (state.levelAnnounceMs > 0) {
+    state.levelAnnounceMs = Math.max(0, state.levelAnnounceMs - dt * 1000);
+  }
 
   update(dt);
   updateHud();
@@ -832,6 +921,7 @@ function onContrastSuggest() {
 function onClearHighScore() {
   clearHighScore();
   state.highScore = 0;
+  state.newRecordThisRun = false;
   updateHud();
   if (prefsUi.status) prefsUi.status.textContent = 'High score cleared';
 }

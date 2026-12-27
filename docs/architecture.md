@@ -6,7 +6,7 @@
 
 - **Zero-Build Static ES Modules:** Native `<script type="module" src="src/main.js">` loads all modules directly over HTTP/HTTPS.
 - **Relative Asset Paths:** `index.html` references `styles/main.css` and `src/main.js` without leading slashes so the app works both at `/` and under project subpaths (e.g., `/neon-maze-chase/`).
-- **Strict Content Security Policy (CSP):** `index.html` enforces `default-src 'self'; script-src 'self'; style-src 'self';`.
+- **Strict Content Security Policy (CSP):** `index.html` enforces `default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com;` so Google Sans loads cleanly with a `system-ui` fallback.
 - **DOM Security:** No `innerHTML` or dynamic HTML string injection is used; HUD values are updated via `textContent` and `data-*` attributes, and all gameplay visuals are drawn via Canvas 2D.
 - **HiDPI & Frame Pacing:** `src/main.js` scales the canvas using `devicePixelRatio` for crisp lines on HiDPI displays and clamps `requestAnimationFrame` delta-time to `TIMINGS.MAX_DT_SEC` (`0.05s`) to prevent large simulation jumps across tab switches.
 
@@ -14,7 +14,7 @@
 
 ## 2. Module Responsibilities
 
-- **`index.html`**: Semantic shell containing the HUD (`SCORE`, `HIGH SCORE`, `LEVEL`, `LIVES`, Overdrive bar, audio controls, and Settings gear button `#btn-prefs`), the `<canvas id="game-canvas">` stage, and the `#prefs-modal` Settings dialog.
+- **`index.html`**: Semantic shell containing the HUD (`SCORE`, `HIGH SCORE` + `NEW RECORD` badge, `LEVEL` + transition badge, `LIVES` + heart icons, audio controls, Restart, and Settings gear button `#btn-prefs`), the `.status-strip` (`READY`/`PLAYING`/`PAUSED`/`LEVEL CLEARED`/`GAME OVER` badge, Overdrive bar, and remaining seconds), the `<canvas id="game-canvas">` stage, and the `#prefs-modal` Settings dialog.
 - **`styles/main.css`**: Responsive layout and theme CSS variables (`surface`, `border`, `muted`, `accent`, `backdrop`), sizing the game container for desktop and mobile viewports without horizontal overflow, plus HUD value colors (`#hud-score` yellow, `#hud-high-score` green, `#hud-level` blue, and dynamic `data-tone` coloring on `#hud-lives`: `danger` red at `0`, `warn` yellow at `1`, `ok` green when `> 1`).
 - **`src/config.js`**: Frozen configuration constants (`GRID`, `SPEEDS`, `TIMINGS`, `SCORING`, `COLORS`, `STORAGE`, `AUDIO`) shared across all modules.
 - **`src/main.js`**: Central state machine, game loop, HUD synchronization, Overdrive/special-pill timers, collision handling, level transitions (`LEVEL CLEAR` / `GAME OVER`), and session-only `prefs` state for the Settings modal.
@@ -49,8 +49,9 @@
 
 - **Standard Pills (`+10 pts`, `PILL.STANDARD`):** Placed on all remaining `TILE.CORRIDOR` tiles (excluding `heroSpawn`, `TILE.HUB`, Power, and Bonus tiles). Clearing all Standard Pills triggers `LEVEL CLEAR`.
 - **Power / Immunity Pills (`+50 pts`, `PILL.POWER`):**
-  - Default (`randomizePowerPills: false`): Placed at the 4 outer corners `(1, 1)`, `(cols - 2, 1)`, `(1, rows - 2)`, and `(cols - 2, rows - 2)`.
-  - Randomized (`randomizePowerPills: true`, toggled via `RANDOMIZE IMMUNITY PILLS` in Settings): Places 1 `PILL.POWER` per quadrant (split by `hubBounds.centerX` and `hubBounds.centerY`) on a randomly chosen `TILE.CORRIDOR` tile (excluding `heroSpawn` and `TILE.HUB`), with a fallback to any remaining eligible `TILE.CORRIDOR` tile if a quadrant has none.
+  - Base count is `4` for Classic `21` rows, scaling up by `+1` for every `25%` increase in vertical `rows` above `21` (`floor((rows - 21) / (21 * 0.25))`, e.g. `+1` at `>= 27` rows, `+2` at `>= 32` rows).
+  - Default (`randomizePowerPills: false`): Placed at the 4 outer corners `(1, 1)`, `(cols - 2, 1)`, `(1, rows - 2)`, and `(cols - 2, rows - 2)`, with any extra vertical-scaling pills distributed evenly along the left/right outer corridors.
+  - Randomized (`randomizePowerPills: true`, toggled via `RANDOMIZE IMMUNITY PILLS` in Settings): Places 1 `PILL.POWER` per quadrant (split by `hubBounds.centerX` and `hubBounds.centerY`) on a randomly chosen `TILE.CORRIDOR` tile (excluding `heroSpawn` and `TILE.HUB`), with a fallback to remaining eligible `TILE.CORRIDOR` tiles up to the target count.
 - **Bonus Pills (`+150 pts`, `PILL.BONUS`):** 2–3 pills placed on high-degree central corridor junctions near the hub.
 - **Timed Special Pills (`PILL.STAR`, `PILL.LIFE`, `PILL.SLOWDOWN`):**
   - `PILL.STAR` (`+300 pts`) respawns on a random unoccupied interior corridor tile after a `12–22s` cooldown.
