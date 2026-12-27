@@ -1,5 +1,7 @@
 import { STORAGE } from './config.js';
 
+const TUTORIAL_SEEN_KEY = 'nmc_tutorial_seen';
+
 function getCookieBasePath() {
   if (typeof location === 'undefined') return '/';
   const { pathname } = location;
@@ -49,4 +51,20 @@ export function saveHighScore(score) {
 export function clearHighScore() {
   if (typeof document === 'undefined') return;
   document.cookie = `${STORAGE.HIGH_SCORE_COOKIE}=; ${buildCookieAttributes(0)}`;
+}
+
+export function hasSeenTutorial() {
+  try {
+    return window.localStorage.getItem(TUTORIAL_SEEN_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function markTutorialSeen() {
+  try {
+    window.localStorage.setItem(TUTORIAL_SEEN_KEY, '1');
+  } catch {
+    // Ignore storage errors in restricted contexts
+  }
 }

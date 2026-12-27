@@ -67,7 +67,7 @@
 ### Input Handling (`src/input.js`)
 
 - **Keyboard:** Maps `ArrowUp`/`ArrowDown`/`ArrowLeft`/`ArrowRight` and `W`/`A`/`S`/`D` (case-insensitive) to canonical `DIRECTIONS`. `P` and `Space` toggle pause (ignoring `event.repeat`), while `Enter` restarts on `GAME OVER` and directional keys/swipes or `Enter`/`Space`/`P`/tap resume from pause.
-- **Shortcut Safety:** Events with `ctrlKey`, `metaKey`, or `altKey` are ignored so browser shortcuts remain intact; Arrow keys and `Space` call `preventDefault()` to prevent page scrolling.
+- **Shortcut Safety:** Events with `ctrlKey`, `metaKey`, or `altKey` are ignored so standard browser shortcuts (`Ctrl+R`/`Cmd+R`, `Ctrl+S`/`Cmd+S`) remain intact; Arrow keys and `Space` call `preventDefault()` to prevent page scrolling.
 - **Touch Swipes:** Tracks a single active touch on `#game-canvas`. Once displacement exceeds `24px`, the dominant axis sets the buffered direction and re-anchors the touch origin so players can chain corner turns in one continuous swipe.
 
 ### Grid-Snapped Movement & Turn Buffering (`src/entities/hero.js`)
@@ -166,14 +166,18 @@ At every tile center, each active ghost queries `maze.getValidDirections(tileX, 
 - **Hero Immunity in Ghost House (`src/main.js`, `src/renderer.js`):** `prefs.heroHouseImmunity` (default `false`) prevents non-vulnerable ghosts from taking a life while Pulse's rounded coordinates are on a `TILE.HUB` tile, rendering a dashed green shield ring around Pulse while still allowing vulnerable ghosts to be eaten.
 - **Mouse Click Pause / Resume (`src/input.js`, `src/main.js`):** Clicking the game canvas during active gameplay toggles `state.paused` (ignoring touch swipes within `350ms` via `wasRecentSwipe()`, open Settings, and Level Clear transitions).
 
-## 10. Keyboard Shortcuts for Restart & Settings (`v1.2.1`)
+## 10. Keyboard Shortcuts, Predictable Escape & Help/Tutorial (`v1.2.1` → `v1.4.0`)
 
-- **Global Shortcut Dispatch (`src/main.js`):** `onGlobalKeyDown` is registered on `window` before `createInput()` and uses `event.stopImmediatePropagation()` when handling shortcuts so intercepted keys do not fall through to `src/input.js` directional handlers (e.g., plain `S` at `LEVEL READY` does not trigger WASD Down).
-- **Typing Guard (`isTypingInInput()`):** Shortcuts are ignored when focus is inside `textarea`, `select`, `[contenteditable]`, or non-`range` `<input>` elements, allowing `R` and `S` to continue working after adjusting the HUD volume slider (`#hud-volume`).
-- **Shortcut Bindings:**
-  - `R`, `Ctrl+R`, `Cmd+R`: Restarts the game anytime during play, pause, or game over (ignored when Settings is open).
-  - `Ctrl+S`, `Cmd+S`, `O`: Toggles Settings open or closed anytime.
-  - Plain `S`: Toggles Settings open or closed when Settings is open, paused (including `LEVEL READY`), or game over, while remaining bound to WASD Down during active gameplay.
+- **Global Shortcut Dispatch (`src/main.js`):** `onGlobalKeyDown` is registered on `window` before `createInput()` and uses `event.stopImmediatePropagation()` when handling shortcuts so intercepted keys do not fall through to `src/input.js` directional handlers.
+- **Browser Shortcut Preservation:** `Ctrl+R`, `Cmd+R`, `Ctrl+S`, `Cmd+S`, and plain `S` are never intercepted for game restart or Settings, preserving native browser refresh/save and keeping `S` dedicated to `WASD` Down.
+- **Typing Guard (`isTypingInInput()`):** Shortcuts are ignored when focus is inside `textarea`, `select`, `[contenteditable]`, or non-`range` `<input>` elements, allowing `R`, `O`, `?`, and `Esc` to continue working after adjusting the HUD volume slider (`#hud-volume`).
+- **Shortcut & Escape Bindings (`v1.4.0`):**
+  - `R` (no modifiers): Restarts the game during play, pause, or game over (ignored when any modal is open).
+  - `O` (no modifiers): Toggles Settings open or closed (ignored when Help or Tutorial is open).
+  - `?` (no modifiers): Toggles the **How to Play** (`#help-modal`) overlay (also accessible via `#btn-help` in the HUD).
+  - `Escape` (no modifiers): Closes the active modal (Tutorial, Help, or Settings) and restores the previous pause state; during active gameplay pauses the game; while paused resumes the game; on `GAME OVER` does nothing.
+  - `Enter` (no modifiers): Resumes from any pause state (and restarts on `GAME OVER`).
+- **First-Visit Tutorial (`#tutorial-modal`, `src/storage.js`):** Shows a 3-step quick tutorial on the player's first visit with a **Skip** button (and replayable from Help), persisted via `window.localStorage` (`nmc_tutorial_seen`) with safe `try/catch` fallback.
 
 ## 11. Mobile Auto-Fit Maze & Touch UX (`v1.2.2`)
 

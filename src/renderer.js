@@ -430,7 +430,7 @@ export function createRenderer(ctx) {
           height,
           'PAUSED',
           theme.accent,
-          'PRESS P, SPACE, OR CLICK TO RESUME',
+          'PRESS P, ENTER, ESC, OR CLICK TO RESUME',
           theme,
           fontFamily
         );

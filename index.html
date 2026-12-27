@@ -78,7 +78,21 @@
             <path d="M3 3v5h5"></path>
           </svg>
         </button>
-        <button type="button" class="hud-btn" id="btn-prefs" aria-haspopup="dialog" title="Settings (O / S)">
+        <button
+          type="button"
+          class="hud-btn hud-icon-btn"
+          id="btn-help"
+          aria-label="How to Play"
+          aria-haspopup="dialog"
+          title="How to Play (?)"
+        >
+          <svg class="hud-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"></circle>
+            <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
+            <line x1="12" y1="17" x2="12.01" y2="17"></line>
+          </svg>
+        </button>
+        <button type="button" class="hud-btn" id="btn-prefs" aria-haspopup="dialog" title="Settings (O)">
           <svg class="hud-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="3"></circle>
             <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
@@ -410,6 +424,97 @@
         <div class="modal-actions-right">
           <button type="button" class="btn-secondary" id="btn-prefs-cancel">CANCEL</button>
           <button type="button" class="btn-primary" id="btn-prefs-apply">APPLY &amp; RESTART</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="help-modal" role="dialog" aria-modal="true" aria-labelledby="help-title" hidden>
+    <div class="modal-panel">
+      <h2 class="modal-title" id="help-title">
+        <svg class="modal-title-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="10"></circle>
+          <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
+          <line x1="12" y1="17" x2="12.01" y2="17"></line>
+        </svg>
+        <span>HOW TO PLAY</span>
+      </h2>
+
+      <section class="pref-section" aria-label="Controls">
+        <h3 class="pref-section-title">CONTROLS</h3>
+        <ul class="help-controls">
+          <li class="help-control-row">
+            <span class="help-action">Move</span>
+            <span class="help-keys"><kbd class="help-key">↑</kbd> <kbd class="help-key">↓</kbd> <kbd class="help-key">←</kbd> <kbd class="help-key">→</kbd> / <kbd class="help-key">W</kbd> <kbd class="help-key">A</kbd> <kbd class="help-key">S</kbd> <kbd class="help-key">D</kbd></span>
+          </li>
+          <li class="help-control-row">
+            <span class="help-action">Pause</span>
+            <span class="help-keys"><kbd class="help-key">P</kbd> / <kbd class="help-key">Esc</kbd></span>
+          </li>
+          <li class="help-control-row">
+            <span class="help-action">Resume</span>
+            <span class="help-keys"><kbd class="help-key">P</kbd> / <kbd class="help-key">Enter</kbd></span>
+          </li>
+          <li class="help-control-row">
+            <span class="help-action">Restart</span>
+            <span class="help-keys"><kbd class="help-key">R</kbd></span>
+          </li>
+          <li class="help-control-row">
+            <span class="help-action">Settings</span>
+            <span class="help-keys"><kbd class="help-key">O</kbd></span>
+          </li>
+          <li class="help-control-row">
+            <span class="help-action">Help</span>
+            <span class="help-keys"><kbd class="help-key">?</kbd></span>
+          </li>
+        </ul>
+      </section>
+
+      <section class="pref-section" aria-label="Rules">
+        <h3 class="pref-section-title">OBJECTIVES</h3>
+        <ul class="help-rules">
+          <li>Collect all standard pills.</li>
+          <li>Collect power pills to turn ghosts vulnerable.</li>
+          <li>Collect bonus pills for extra points.</li>
+          <li>Avoid ghosts when Overdrive is inactive.</li>
+        </ul>
+      </section>
+
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary" id="btn-help-tutorial">REPLAY TUTORIAL</button>
+        <div class="modal-actions-right">
+          <button type="button" class="btn-primary" id="btn-help-close">CLOSE</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="tutorial-modal" role="dialog" aria-modal="true" aria-labelledby="tutorial-title" hidden>
+    <div class="modal-panel">
+      <div class="tutorial-header">
+        <h2 class="modal-title" id="tutorial-title">QUICK TUTORIAL</h2>
+        <span class="tutorial-step-badge" id="tutorial-step-badge">1 / 3</span>
+      </div>
+
+      <div class="tutorial-step" data-tutorial-step="1">
+        <h3 class="tutorial-step-title">1. MOVE &amp; CLEAR PILLS</h3>
+        <p class="tutorial-step-text">Use Arrow keys or W A S D (or swipe on mobile) to guide Pulse. Collect all standard pills to clear the level.</p>
+      </div>
+
+      <div class="tutorial-step" data-tutorial-step="2" hidden>
+        <h3 class="tutorial-step-title">2. OVERDRIVE &amp; GHOSTS</h3>
+        <p class="tutorial-step-text">Collect power pills to activate Overdrive and turn ghosts vulnerable. Collect bonus pills for extra points, and avoid ghosts when Overdrive is inactive.</p>
+      </div>
+
+      <div class="tutorial-step" data-tutorial-step="3" hidden>
+        <h3 class="tutorial-step-title">3. QUICK SHORTCUTS</h3>
+        <p class="tutorial-step-text">Press P or Esc to pause/resume, Enter to resume, R to restart, O for Settings, and ? anytime to open How to Play.</p>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary" id="btn-tutorial-skip">SKIP</button>
+        <div class="modal-actions-right">
+          <button type="button" class="btn-primary" id="btn-tutorial-next">NEXT</button>
         </div>
       </div>
     </div>

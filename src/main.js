@@ -5,7 +5,13 @@ import { createHero } from './entities/hero.js';
 import { createInput } from './input.js';
 import { createMaze, normalizeOddSize, PILL, TILE } from './maze.js';
 import { createRenderer } from './renderer.js';
-import { clearHighScore, loadHighScore, saveHighScore } from './storage.js';
+import {
+  clearHighScore,
+  hasSeenTutorial,
+  loadHighScore,
+  markTutorialSeen,
+  saveHighScore,
+} from './storage.js';
 import { createThemeManager, getContrastRatio, suggestAccessibleTextColor } from './theme.js';
 import { renderThemePreview } from './theme-preview.js';
 
@@ -31,6 +37,21 @@ const hud = {
   soundToggle: document.getElementById('btn-sound-toggle'),
   volumeSlider: document.getElementById('hud-volume'),
   restartBtn: document.getElementById('btn-restart'),
+};
+
+const helpUi = {
+  openBtn: document.getElementById('btn-help'),
+  modal: document.getElementById('help-modal'),
+  closeBtn: document.getElementById('btn-help-close'),
+  replayBtn: document.getElementById('btn-help-tutorial'),
+};
+
+const tutorialUi = {
+  modal: document.getElementById('tutorial-modal'),
+  badge: document.getElementById('tutorial-step-badge'),
+  steps: Array.from(document.querySelectorAll('[data-tutorial-step]')),
+  skipBtn: document.getElementById('btn-tutorial-skip'),
+  nextBtn: document.getElementById('btn-tutorial-next'),
 };
 
 const prefsUi = {
@@ -196,7 +217,8 @@ let lastRenderedLives = -1;
 const LEVEL_ANNOUNCE_DURATION_MS = 2200;
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
-let wasPausedBeforePrefs = false;
+let wasPausedBeforeModal = false;
+let tutorialStep = 1;
 
 function updateContrastStatus() {
   if (!state.theme || !prefsUi.contrastStatus || !prefsUi.contrastBadge) return;
@@ -246,6 +268,18 @@ state.theme = themeManager.apply();
 
 function isPrefsOpen() {
   return Boolean(prefsUi.modal && !prefsUi.modal.hidden);
+}
+
+function isHelpOpen() {
+  return Boolean(helpUi.modal && !helpUi.modal.hidden);
+}
+
+function isTutorialOpen() {
+  return Boolean(tutorialUi.modal && !tutorialUi.modal.hidden);
+}
+
+function isAnyModalOpen() {
+  return isPrefsOpen() || isHelpOpen() || isTutorialOpen();
 }
 
 function resetSpecialPillsForLevel() {
@@ -785,7 +819,7 @@ function syncPrefsModalInputs() {
 
 function openPrefsModal() {
   if (!prefsUi.modal) return;
-  wasPausedBeforePrefs = state.paused;
+  wasPausedBeforeModal = state.paused;
   if (!state.gameOver) state.paused = true;
   syncPrefsModalInputs();
   if (prefsUi.status) prefsUi.status.textContent = '';
@@ -807,7 +841,65 @@ function onGridSelectChange() {
 function closePrefsModal() {
   if (!prefsUi.modal || prefsUi.modal.hidden) return;
   prefsUi.modal.hidden = true;
-  if (!state.gameOver) state.paused = wasPausedBeforePrefs;
+  if (!state.gameOver) state.paused = wasPausedBeforeModal;
+}
+
+function openHelpModal() {
+  if (!helpUi.modal) return;
+  wasPausedBeforeModal = state.paused;
+  if (!state.gameOver) state.paused = true;
+  helpUi.modal.hidden = false;
+}
+
+function closeHelpModal() {
+  if (!helpUi.modal || helpUi.modal.hidden) return;
+  helpUi.modal.hidden = true;
+  if (!state.gameOver) state.paused = wasPausedBeforeModal;
+}
+
+function toggleHelpModal() {
+  if (isHelpOpen()) closeHelpModal();
+  else openHelpModal();
+}
+
+function renderTutorialStep() {
+  const total = Math.max(1, tutorialUi.steps.length);
+  for (const el of tutorialUi.steps) {
+    el.hidden = Number(el.dataset.tutorialStep) !== tutorialStep;
+  }
+  if (tutorialUi.badge) {
+    tutorialUi.badge.textContent = `${tutorialStep} / ${total}`;
+  }
+  if (tutorialUi.nextBtn) {
+    tutorialUi.nextBtn.textContent = tutorialStep >= total ? 'START PLAYING' : 'NEXT';
+  }
+}
+
+function openTutorialModal({ preservePauseState = true } = {}) {
+  if (!tutorialUi.modal) return;
+  if (preservePauseState) {
+    wasPausedBeforeModal = state.paused;
+  }
+  if (!state.gameOver) state.paused = true;
+  tutorialStep = 1;
+  renderTutorialStep();
+  tutorialUi.modal.hidden = false;
+}
+
+function closeTutorialModal({ markSeen = true } = {}) {
+  if (!tutorialUi.modal || tutorialUi.modal.hidden) return;
+  tutorialUi.modal.hidden = true;
+  if (markSeen) markTutorialSeen();
+  if (!state.gameOver) state.paused = wasPausedBeforeModal;
+}
+
+function advanceTutorialStep() {
+  if (tutorialStep >= tutorialUi.steps.length) {
+    closeTutorialModal({ markSeen: true });
+    return;
+  }
+  tutorialStep += 1;
+  renderTutorialStep();
 }
 
 function applyPrefs() {
@@ -946,38 +1038,66 @@ function onGlobalKeyDown(event) {
   const key = event.key.toLowerCase();
   const hasPrimaryModifier = event.ctrlKey || event.metaKey;
 
-  if (event.key === 'Escape' && !hasPrimaryModifier && isPrefsOpen()) {
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    closePrefsModal();
-    return;
+  if (event.key === 'Escape' && !hasPrimaryModifier) {
+    if (isTutorialOpen()) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      closeTutorialModal({ markSeen: true });
+      return;
+    }
+    if (isHelpOpen()) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      closeHelpModal();
+      return;
+    }
+    if (isPrefsOpen()) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      closePrefsModal();
+      return;
+    }
   }
 
   if (isTypingInInput(event.target)) return;
 
+  if (event.key === 'Escape' && !hasPrimaryModifier) {
+    if (state.gameOver || state.levelClearMs > 0) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (state.paused) {
+      resumeFromPause();
+    } else {
+      state.paused = true;
+    }
+    return;
+  }
+
+  if (event.key === '?' && !hasPrimaryModifier) {
+    if (isPrefsOpen() || isTutorialOpen()) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    toggleHelpModal();
+    return;
+  }
+
   if (key === 'o' && !hasPrimaryModifier) {
+    if (isHelpOpen() || isTutorialOpen()) return;
     event.preventDefault();
     event.stopImmediatePropagation();
     togglePrefsModal();
     return;
   }
 
-  if (key === 's' && (hasPrimaryModifier || isPrefsOpen() || state.paused || state.gameOver)) {
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    togglePrefsModal();
-    return;
-  }
-
-  if (key === 'r') {
-    if (isPrefsOpen()) return;
+  if (key === 'r' && !hasPrimaryModifier) {
+    if (isAnyModalOpen()) return;
     event.preventDefault();
     event.stopImmediatePropagation();
     restartGame();
     return;
   }
 
-  if (hasPrimaryModifier || isPrefsOpen() || !state.gameOver) return;
+  if (hasPrimaryModifier || isAnyModalOpen() || !state.gameOver) return;
   if (event.key === 'Enter' || event.key === ' ') {
     event.preventDefault();
     restartGame();
@@ -986,7 +1106,7 @@ function onGlobalKeyDown(event) {
 
 function onCanvasTap() {
   audio.unlock();
-  if (isPrefsOpen() || state.levelClearMs > 0) return;
+  if (isAnyModalOpen() || state.levelClearMs > 0) return;
   if (state.input?.wasRecentSwipe()) return;
   if (state.gameOver) {
     restartGame();
@@ -1005,7 +1125,7 @@ function init() {
   window.addEventListener('keydown', onGlobalKeyDown);
   state.input = createInput(gameShell ?? canvas, {
     onTogglePause: () => {
-      if (state.gameOver || state.levelClearMs > 0 || isPrefsOpen()) return;
+      if (state.gameOver || state.levelClearMs > 0 || isAnyModalOpen()) return;
       if (state.paused) {
         resumeFromPause();
       } else {
@@ -1013,16 +1133,16 @@ function init() {
       }
     },
     onConfirmStart: () => {
-      if (state.awaitingLevelStart && !state.gameOver && state.levelClearMs === 0 && !isPrefsOpen()) {
+      if (state.paused && !state.gameOver && state.levelClearMs === 0 && !isAnyModalOpen()) {
         resumeFromPause();
       }
     },
     onDirectionInput: () => {
-      if (state.awaitingLevelStart && !state.gameOver && state.levelClearMs === 0 && !isPrefsOpen()) {
+      if (state.awaitingLevelStart && !state.gameOver && state.levelClearMs === 0 && !isAnyModalOpen()) {
         resumeFromPause();
       }
     },
-    isBlocked: isPrefsOpen,
+    isBlocked: isAnyModalOpen,
   });
   updateHud();
   syncAudioUi();
@@ -1035,6 +1155,17 @@ function init() {
   hud.soundToggle?.addEventListener('click', onHudSoundToggle);
   hud.volumeSlider?.addEventListener('input', onHudVolumeInput);
   hud.restartBtn?.addEventListener('click', restartGame);
+  helpUi.openBtn?.addEventListener('click', openHelpModal);
+  helpUi.closeBtn?.addEventListener('click', closeHelpModal);
+  helpUi.modal?.addEventListener('click', (event) => {
+    if (event.target === helpUi.modal) closeHelpModal();
+  });
+  helpUi.replayBtn?.addEventListener('click', () => {
+    if (helpUi.modal) helpUi.modal.hidden = true;
+    openTutorialModal({ preservePauseState: false });
+  });
+  tutorialUi.skipBtn?.addEventListener('click', () => closeTutorialModal({ markSeen: true }));
+  tutorialUi.nextBtn?.addEventListener('click', advanceTutorialStep);
   prefsUi.openBtn?.addEventListener('click', openPrefsModal);
   prefsUi.gridSelect?.addEventListener('change', onGridSelectChange);
   prefsUi.soundEnabled?.addEventListener('click', onToggleButtonClick);
@@ -1054,6 +1185,9 @@ function init() {
   prefsUi.cancelBtn?.addEventListener('click', closePrefsModal);
   prefsUi.applyBtn?.addEventListener('click', applyPrefs);
   prefsUi.clearBtn?.addEventListener('click', onClearHighScore);
+  if (!hasSeenTutorial()) {
+    openTutorialModal();
+  }
   window.requestAnimationFrame(tick);
 }
 
