@@ -15,6 +15,7 @@ const KNOWN_LEGACY_PREF_KEYS = new Set([
   'immunityPillAffectsHouse',
   'heroHouseImmunity',
   'randomizePowerPills',
+  'queueSlowdownAfterOverdrive',
   'pauseAtLevelStart',
   'confirmRestart',
   'fontFamily',

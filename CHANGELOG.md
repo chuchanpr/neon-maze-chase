@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.0.2] - 2026-12-31
+
+### Added
+- **Queue Z Pill After Immunity (`src/config.js`, `src/storage.js`, `src/main.js`, `index.html`):** Added `#pref-queue-slowdown` (`QUEUE Z PILL AFTER IMMUNITY`, default `OFF`; `Easy` preset `ON`, `Normal` and `Hard` presets `OFF`). When enabled, Z pills (`PILL.SLOWDOWN`) collected while Overdrive is active stack `+8000 ms` onto `queuedSlowdownMs` and activate automatically when Overdrive expires, with screen-reader announcements.
+
 ## [2.0.1] - 2026-12-27
 
 ### Added
