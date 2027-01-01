@@ -247,6 +247,7 @@ export const DIFFICULTY_PRESETS = Object.freeze({
     startingLevel: 1,
     startingLives: 3,
     extraLives: true,
+    queueSlowdownAfterOverdrive: true,
   }),
   normal: Object.freeze({
     label: 'Normal',
@@ -257,6 +258,7 @@ export const DIFFICULTY_PRESETS = Object.freeze({
     startingLevel: 1,
     startingLives: 2,
     extraLives: true,
+    queueSlowdownAfterOverdrive: false,
   }),
   hard: Object.freeze({
     label: 'Hard',
@@ -267,6 +269,7 @@ export const DIFFICULTY_PRESETS = Object.freeze({
     startingLevel: 1,
     startingLives: 2,
     extraLives: false,
+    queueSlowdownAfterOverdrive: false,
   }),
 });
 

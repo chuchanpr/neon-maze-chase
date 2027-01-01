@@ -148,6 +148,7 @@ const prefsUi = {
   immunityPill: document.getElementById('pref-immunity-pill'),
   heroHouseImmunity: document.getElementById('pref-hero-house-immunity'),
   randomizePills: document.getElementById('pref-randomize-pills'),
+  queueSlowdown: document.getElementById('pref-queue-slowdown'),
   pauseLevelStartCheckbox: document.getElementById('pref-pause-level-start'),
   confirmRestart: document.getElementById('pref-confirm-restart'),
   themeModeSelect: document.getElementById('pref-theme-mode'),
@@ -212,6 +213,7 @@ const DEFAULT_PREFS = Object.freeze({
   immunityPillAffectsHouse: true,
   heroHouseImmunity: false,
   randomizePowerPills: false,
+  queueSlowdownAfterOverdrive: false,
   pauseAtLevelStart: true,
   confirmRestart: false,
   fontFamily: 'google-sans',
@@ -267,6 +269,9 @@ function sanitizePrefs(raw) {
   }
   if (typeof raw.heroHouseImmunity === 'boolean') base.heroHouseImmunity = raw.heroHouseImmunity;
   if (typeof raw.randomizePowerPills === 'boolean') base.randomizePowerPills = raw.randomizePowerPills;
+  if (typeof raw.queueSlowdownAfterOverdrive === 'boolean') {
+    base.queueSlowdownAfterOverdrive = raw.queueSlowdownAfterOverdrive;
+  }
   if (typeof raw.pauseAtLevelStart === 'boolean') base.pauseAtLevelStart = raw.pauseAtLevelStart;
   if (typeof raw.confirmRestart === 'boolean') base.confirmRestart = raw.confirmRestart;
   if (typeof raw.screenReaderCues === 'boolean') base.screenReaderCues = raw.screenReaderCues;
@@ -432,6 +437,7 @@ const state = {
   overdriveMs: 0,
   overdriveMaxMs: getOverdriveDurationMs(1),
   slowdownMs: 0,
+  queuedSlowdownMs: 0,
   ghostComboIndex: 0,
   elapsedSec: 0,
   boardPx: GRID.LOGICAL_SIZE,
@@ -892,6 +898,7 @@ function addScore(delta) {
 function resetPositions() {
   state.overdriveMs = 0;
   state.slowdownMs = 0;
+  state.queuedSlowdownMs = 0;
   state.ghostComboIndex = 0;
   state.heroHouseImmune = false;
   state.hero.reset(state.maze.heroSpawn);
@@ -1013,6 +1020,7 @@ function restartGame() {
   state.levelClearBonusLife = false;
   state.overdriveMaxMs = getOverdriveDurationMs(state.level);
   state.slowdownMs = 0;
+  state.queuedSlowdownMs = 0;
   state.runStarted = !prefs.pauseAtLevelStart;
   state.sessionStats = { ghostsCaught: 0, pillsCollected: 0, levelsCleared: 0 };
   if (state.runStarted) recordRunStartIfNeeded();
@@ -1178,7 +1186,13 @@ function update(dt) {
       for (const ghost of state.ghosts) {
         ghost.setVulnerable(false);
       }
-      announceGameEvent('Overdrive ended.');
+      if (state.queuedSlowdownMs > 0) {
+        state.slowdownMs += state.queuedSlowdownMs;
+        state.queuedSlowdownMs = 0;
+        announceGameEvent('Overdrive ended. Ghosts slowed down.');
+      } else {
+        announceGameEvent('Overdrive ended.');
+      }
     }
   }
   if (state.slowdownMs > 0) {
@@ -1231,8 +1245,13 @@ function update(dt) {
     announceGameEvent(`Extra life! ${state.lives} lives.`);
   }
   if (result.activatedSlowdown) {
-    state.slowdownMs = TIMINGS.SLOWDOWN_DURATION_MS;
-    announceGameEvent('Ghosts slowed down.');
+    if (prefs.queueSlowdownAfterOverdrive && state.overdriveMs > 0) {
+      state.queuedSlowdownMs += TIMINGS.SLOWDOWN_DURATION_MS;
+      announceGameEvent('Slowdown queued for after Overdrive.');
+    } else {
+      state.slowdownMs = TIMINGS.SLOWDOWN_DURATION_MS;
+      announceGameEvent('Ghosts slowed down.');
+    }
   }
   if (result.activatedOverdrive) {
     const durationMs = getOverdriveDurationMs(state.level);
@@ -1262,6 +1281,7 @@ function update(dt) {
     }
     state.overdriveMs = 0;
     state.slowdownMs = 0;
+    state.queuedSlowdownMs = 0;
     state.ghostComboIndex = 0;
     for (const ghost of state.ghosts) {
       ghost.setVulnerable(false);
@@ -1567,7 +1587,8 @@ function detectMatchingDifficulty(p) {
       p.gameSpeed === preset.gameSpeed &&
       p.startingLevel === preset.startingLevel &&
       p.startingLives === preset.startingLives &&
-      p.extraLives === preset.extraLives
+      p.extraLives === preset.extraLives &&
+      p.queueSlowdownAfterOverdrive === preset.queueSlowdownAfterOverdrive
     ) {
       return key;
     }
@@ -1590,6 +1611,7 @@ function applyDifficultyPresetToDraft(presetKey) {
   draftPrefs.startingLevel = preset.startingLevel;
   draftPrefs.startingLives = preset.startingLives;
   draftPrefs.extraLives = preset.extraLives;
+  draftPrefs.queueSlowdownAfterOverdrive = preset.queueSlowdownAfterOverdrive;
   syncPrefsModalInputs();
 }
 
@@ -1634,6 +1656,7 @@ function syncPrefsModalInputs() {
   setToggleState(prefsUi.immunityPill, sourcePrefs.immunityPillAffectsHouse);
   setToggleState(prefsUi.heroHouseImmunity, sourcePrefs.heroHouseImmunity);
   setToggleState(prefsUi.randomizePills, sourcePrefs.randomizePowerPills);
+  setToggleState(prefsUi.queueSlowdown, sourcePrefs.queueSlowdownAfterOverdrive);
   setToggleState(prefsUi.pauseLevelStartCheckbox, sourcePrefs.pauseAtLevelStart);
   setToggleState(prefsUi.confirmRestart, sourcePrefs.confirmRestart);
   if (prefsUi.fontSelect) prefsUi.fontSelect.value = sourcePrefs.fontFamily;
@@ -1736,6 +1759,7 @@ function readDraftSnapshot() {
   if (prefsUi.immunityPill) base.immunityPillAffectsHouse = getToggleState(prefsUi.immunityPill);
   if (prefsUi.heroHouseImmunity) base.heroHouseImmunity = getToggleState(prefsUi.heroHouseImmunity);
   if (prefsUi.randomizePills) base.randomizePowerPills = getToggleState(prefsUi.randomizePills);
+  if (prefsUi.queueSlowdown) base.queueSlowdownAfterOverdrive = getToggleState(prefsUi.queueSlowdown);
   if (prefsUi.pauseLevelStartCheckbox) base.pauseAtLevelStart = getToggleState(prefsUi.pauseLevelStartCheckbox);
   if (prefsUi.confirmRestart) base.confirmRestart = getToggleState(prefsUi.confirmRestart);
   if (prefsUi.fontSelect) base.fontFamily = prefsUi.fontSelect.value;
@@ -1963,6 +1987,9 @@ function applyPrefs() {
   if (prefsUi.randomizePills) {
     prefs.randomizePowerPills = getToggleState(prefsUi.randomizePills);
   }
+  if (prefsUi.queueSlowdown) {
+    prefs.queueSlowdownAfterOverdrive = getToggleState(prefsUi.queueSlowdown);
+  }
   if (prefsUi.pauseLevelStartCheckbox) {
     prefs.pauseAtLevelStart = getToggleState(prefsUi.pauseLevelStartCheckbox);
   }
@@ -2090,6 +2117,7 @@ function resetGameplayToDefault() {
     'immunityPillAffectsHouse',
     'heroHouseImmunity',
     'randomizePowerPills',
+    'queueSlowdownAfterOverdrive',
     'pauseAtLevelStart',
     'confirmRestart',
     'difficulty',
@@ -2701,6 +2729,9 @@ function init() {
     if (prefsUi.gameSpeedSelect) draftPrefs.gameSpeed = Number(prefsUi.gameSpeedSelect.value) || 1;
     draftPrefs.startingLevel = readDraftStartingLevel();
     if (prefsUi.extraLivesToggle) draftPrefs.extraLives = getToggleState(prefsUi.extraLivesToggle);
+    if (prefsUi.queueSlowdown) {
+      draftPrefs.queueSlowdownAfterOverdrive = getToggleState(prefsUi.queueSlowdown);
+    }
     draftPrefs.difficulty = detectMatchingDifficulty(draftPrefs);
     if (prefsUi.difficultySelect) prefsUi.difficultySelect.value = draftPrefs.difficulty;
     draftPrefs.accessibilityPreset = detectMatchingAccessibilityPreset(draftPrefs);
@@ -2750,6 +2781,10 @@ function init() {
   addManagedListener(prefsUi.randomizePills, 'click', (event) => {
     onToggleButtonClick(event);
     syncApplyButtonLabel();
+  });
+  addManagedListener(prefsUi.queueSlowdown, 'click', (event) => {
+    onToggleButtonClick(event);
+    onAdvancedGameplayChange();
   });
   addManagedListener(prefsUi.pauseLevelStartCheckbox, 'click', onToggleButtonClick);
   addManagedListener(prefsUi.confirmRestart, 'click', onToggleButtonClick);
